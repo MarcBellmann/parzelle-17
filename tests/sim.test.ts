@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CARDS, PLANTS, PLANT_IDS, type PlantId, type UpgradeId } from '../src/sim/data';
 import { factors, shaded, timing } from '../src/sim/garden';
-import { CAN, action, castRay, checks, choose, cropArea, endDay, hidden, IDLE, load, maxHedge, newGame, planAt, seedCost, sees, setTool, goalsMet, GOALS, step, target, type State } from '../src/sim/sim';
+import { CAN, action, castRay, checks, choose, cropArea, endDay, hidden, IDLE, load, maxHedge, newGame, planAt, seedCost, sees, command, goalsMet, GOALS, step, target, type State } from '../src/sim/sim';
 import { cellIndex } from '../src/sim/world';
 
 const fresh = (day = 1) => { const s = newGame(5); s.day = day; s.cards = []; return s; };
@@ -25,15 +25,15 @@ describe('Garten', () => {
   test('roden, säen, gießen', () => {
     const s = fresh(); face(s, 9, 8); const c = cell(s, 9, 8);
     run(s, 2.1, { work: true }); expect(c.ground).toBe('beet');
-    setTool(s, 'saat'); run(s, 0.65, { work: true }); expect(c.plant).toBe('radieschen'); expect(s.money).toBe(29);
-    setTool(s, 'kanne'); run(s, 0.4, { work: true }); expect(c.wet).toBe(true); expect(s.can).toBe(CAN - 1);
+    command(s, { do: 'werkzeug', tool: 'saat' }); run(s, 0.65, { work: true }); expect(c.plant).toBe('radieschen'); expect(s.money).toBe(29);
+    command(s, { do: 'werkzeug', tool: 'kanne' }); run(s, 0.4, { work: true }); expect(c.wet).toBe(true); expect(s.can).toBe(CAN - 1);
   });
   test('Ernte bringt Geld, die Fläche zählt noch zwei Tage', () => {
-    const s = fresh(); s.weather.fill('mild'); const c = sow(s, 9, 6, 'radieschen'); c.age = 4; face(s, 9, 6); setTool(s, 'korb'); run(s, 0.45, { work: true });
+    const s = fresh(); s.weather.fill('mild'); const c = sow(s, 9, 6, 'radieschen'); c.age = 4; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true });
     expect(s.basket).toBe(4); expect(cropArea(s)).toBe(1); s.day = 3; expect(cropArea(s)).toBe(1); s.day = 4; expect(cropArea(s)).toBe(0);
   });
   test('Tomaten tragen mehrmals', () => {
-    const s = fresh(20); const c = sow(s, 9, 6, 'tomate'); c.age = 10; face(s, 9, 6); setTool(s, 'korb'); run(s, 0.45, { work: true });
+    const s = fresh(20); const c = sow(s, 9, 6, 'tomate'); c.age = 10; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true });
     expect(c.plant).toBe('tomate'); expect(c.age).toBe(8);
   });
   test('drei trockene Tage töten, zwei nicht', () => {
@@ -41,7 +41,7 @@ describe('Garten', () => {
     endDay(s); endDay(s); expect(c.plant).toBe('moehre'); endDay(s); expect(c.plant).toBeNull();
   });
   test('ohne Geld sind Radieschen gratis, Tomaten nicht', () => {
-    const s = fresh(); s.money = 0; face(s, 9, 6); setTool(s, 'saat');
+    const s = fresh(); s.money = 0; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'saat' });
     expect(seedCost(s, 'radieschen')).toBe(0); expect(action(s)).not.toBeNull(); s.seedKind = 'tomate'; expect(action(s)).toBeNull();
   });
 });
@@ -142,7 +142,7 @@ describe('Klein anfangen', () => {
 describe('Blumen, Grill und Feuer', () => {
   test('blühende Blumen heben den Frieden, zählen aber nicht als Gemüse', () => { const s = fresh(12); for (const x of [9, 10, 11, 12]) sow(s, x, 6, 'ringelblume').age = 9; expect(cropArea(s)).toBe(0); endDay(s); expect(s.peace).toBeGreaterThanOrEqual(52); });
   test('Strauß pflücken und Horst schenken', () => {
-    const s = fresh(12); sow(s, 9, 6, 'ringelblume').age = 9; face(s, 9, 6); setTool(s, 'korb'); run(s, 0.45, { work: true }); expect(s.bouquets).toBe(1);
+    const s = fresh(12); sow(s, 9, 6, 'ringelblume').age = 9; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true }); expect(s.bouquets).toBe(1);
     s.cards = [CARDS.horst(false, true)]; choose(s, 2); expect(s.bouquets).toBe(0); expect(s.peace).toBe(62); expect(s.money).toBe(30);
   });
   const party = (ground: 'grill' | 'feuer', minute: number) => { const s = fresh(6); s.weather.fill('mild'); s.minute = minute; cell(s, 15, 7).ground = ground; face(s, 15, 7); s.tool = 'hand'; run(s, 0.1, { work: true }); return s; };
@@ -161,11 +161,11 @@ describe('Blumen, Grill und Feuer', () => {
 
 describe('Feldauswahl', () => {
   test('seitlich unter der Beetreihe entlanglaufen wählt das Beet darüber', () => {
-    const s = fresh(); setTool(s, 'saat'); Object.assign(s.player, { x: 11.5, y: 7.2, fx: 0, fy: -1 });
+    const s = fresh(); command(s, { do: 'werkzeug', tool: 'saat' }); Object.assign(s.player, { x: 11.5, y: 7.2, fx: 0, fy: -1 });
     run(s, 0.25, { dx: -1 }); expect(s.player.fx).toBe(-1); expect(target(s)).toEqual({ x: 10, y: 6 });
   });
   test('Halten und Laufen bestellt mehrere Beete nacheinander', () => {
-    const s = fresh(); setTool(s, 'saat'); Object.assign(s.player, { x: 12.5, y: 7.2, fx: 0, fy: -1 });
+    const s = fresh(); command(s, { do: 'werkzeug', tool: 'saat' }); Object.assign(s.player, { x: 12.5, y: 7.2, fx: 0, fy: -1 });
     for (let i = 0; i < 3; i++) { run(s, 0.65, { work: true }); run(s, 0.3, { dx: -1 }); }
     expect(s.cells.filter(c => c.plant).length).toBe(3);
   });

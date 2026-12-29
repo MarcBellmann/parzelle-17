@@ -273,8 +273,16 @@ export function planAt(s: State, x: number, y: number, id: BuildId): string {
   c.plan = c.ground === id ? null : id;
   return '';
 }
-export function setTool(s: State, t: Tool) {
-  s.tool = t;
+export type Shears = 'hand' | 'motor' | 'akku';
+export const shears = (s: State): Shears => (s.motor ? 'motor' : s.akku ? 'akku' : 'hand');
+/** Alles, was die Oberfläche am Spiel einstellen darf. Sie schreibt nie selbst in den Zustand. */
+export type Command = { do: 'werkzeug'; tool: Tool } | { do: 'saatgut'; plant: PlantId } | { do: 'bauteil'; build: BuildId } | { do: 'schere'; shears: Shears } | { do: 'tempo'; minutes: number };
+export function command(s: State, c: Command) {
+  if (c.do === 'werkzeug') s.tool = c.tool;
+  else if (c.do === 'saatgut') s.seedKind = c.plant;
+  else if (c.do === 'bauteil') s.build = c.build;
+  else if (c.do === 'schere') { s.motor = c.shears === 'motor'; s.akku = c.shears === 'akku'; }
+  else s.tempo = c.minutes;
 }
 
 // ---------- Ablauf ----------

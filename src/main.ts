@@ -1,17 +1,17 @@
 import Phaser from 'phaser';
 import './ui/style.css';
 import { PLANTS, TOOLS, type Tool } from './sim/data';
-import { choose, load, newGame, planAt, setTool, step, type Input, type State } from './sim/sim';
+import { choose, command, newGame, planAt, step, type Input, type State } from './sim/sim';
 import { COLS, ROWS } from './sim/world';
 import { T } from './game/art';
 import { Garten } from './game/scene';
 import { motor, setSound, soundOn, sounds, unlock } from './game/sound';
-import { calendar, closeCard, drawHud, entries, hasMenu, type Entry, type Menu, openCard, settings, verdict } from './ui/ui';
+import { clearSave, readSave, writeSave } from './storage';
+import { entries, hasMenu, type Entry, type Menu } from './ui/menu';
+import { calendar, closeCard, drawHud, openCard, settings, verdict } from './ui/ui';
 
-const KEY = 'p17-spielstand';
-const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v: string | null) => { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch { /* ohne Speicher spielbar */ } } };
 const start = (tempo?: number) => newGame(Number(new URLSearchParams(location.search).get('seed')) || Date.now() % 2 ** 31, tempo);
-let s: State = load(store.get()) ?? start();
+let s: State = readSave() ?? start();
 let menu: Menu | null = null, planNote = '', reading = false;
 let paused = false, shown = '', savedDay = s.day, working = '';
 const keys = new Set<string>();
@@ -35,10 +35,10 @@ const ENDE = {
   kuendigung: ['Kündigung', 'Die Parzelle ist binnen 14 Tagen besenrein zu übergeben. Ja, auch die Beete. Horst winkt zum Abschied und hat Tränen in den Augen.'],
 } as const;
 const openMenu = (t: Tool) => { menu = hasMenu(s, t) ? { tool: t, tab: PLANTS[s.seedKind].flower ? 'blumen' : 'gemuese' } : null; };
-const choosing = (e: Entry) => { e.pick(s); menu = null; planNote = ''; };
+const choosing = (e: Entry) => { command(s, e.command); menu = null; planNote = ''; };
 /** Erster Druck nimmt das Werkzeug, der zweite öffnet oder schließt sein Untermenü. Ein Mausklick macht beides. */
 function useTool(t: Tool, click: boolean) {
-  const again = s.tool === t; setTool(s, t); planNote = '';
+  const again = s.tool === t; command(s, { do: 'werkzeug', tool: t }); planNote = '';
   if (menu?.tool === t) menu = null; else if (again || click) openMenu(t); else menu = null;
 }
 let last = { x: 0, y: 0 };
@@ -51,16 +51,16 @@ function place(x: number, y: number, first: boolean) {
 }
 let cardNo = 0;
 function dialogs() {
-  if (paused) show('pause', { kind: 'gespraech', from: `Tag ${s.day}`, title: 'Pause', text: INFO, choices: ['Weiterspielen', 'Neu anfangen'], extra: settings(s.tempo, soundOn(), { tempo: n => { s.tempo = n; }, sound: setSound }) }, i => {
+  if (paused) show('pause', { kind: 'gespraech', from: `Tag ${s.day}`, title: 'Pause', text: INFO, choices: ['Weiterspielen', 'Neu anfangen'], extra: settings(s.tempo, soundOn(), { tempo: minutes => command(s, { do: 'tempo', minutes }), sound: setSound }) }, i => {
     paused = false; if (i === 1) restart();
   });
-  else if (reading) show('kalender', { kind: 'kalender', from: 'Grün: im Freien. Blau: nur im Gewächshaus. Rot umrandet: diese Woche.', title: 'Gartenkalender', text: 'Klick auf eine Pflanze, um ihr Saatgut zu nehmen. Schließen mit K oder Esc.', choices: ['Schließen'], extra: calendar(s, p => { s.seedKind = p; s.tool = 'saat'; menu = null; answer?.(0); }) }, () => { reading = false; });
+  else if (reading) show('kalender', { kind: 'kalender', from: 'Grün: im Freien. Blau: nur im Gewächshaus. Rot umrandet: diese Woche.', title: 'Gartenkalender', text: 'Klick auf eine Pflanze, um ihr Saatgut zu nehmen. Schließen mit K oder Esc.', choices: ['Schließen'], extra: calendar(s, p => { command(s, { do: 'saatgut', plant: p }); command(s, { do: 'werkzeug', tool: 'saat' }); menu = null; answer?.(0); }) }, () => { reading = false; });
   else if (s.cards.length) {
     const c = s.cards[0];
     if (!shown) { sounds.brief(); show(`karte${cardNo++}`, c, i => choose(s, i)); }
   } else if (s.over) show('ende', { kind: 'brief', from: 'KGV Abendfrieden 1923 e. V.', title: ENDE[s.over][0], text: ENDE[s.over][1], extra: verdict(s), choices: ['Noch einmal von vorn'] }, restart);
 }
-function restart() { menu = null; s = start(s.tempo); savedDay = 1; store.set(null); }
+function restart() { menu = null; s = start(s.tempo); savedDay = 1; clearSave(); }
 
 addEventListener('keydown', e => {
   unlock();
@@ -76,7 +76,7 @@ addEventListener('keydown', e => {
     return;
   }
   planNote = '';
-  if (e.code === 'KeyB') { setTool(s, 'bauen'); if (menu?.tool === 'bauen') menu = null; else openMenu('bauen'); return; }
+  if (e.code === 'KeyB') { command(s, { do: 'werkzeug', tool: 'bauen' }); if (menu?.tool === 'bauen') menu = null; else openMenu('bauen'); return; }
   if (e.code === 'KeyQ') { if (menu?.tool === 'saat') menu.tab = menu.tab === 'blumen' ? 'gemuese' : 'blumen'; else if (menu) menu = null; else openMenu(s.tool); return; }
   if (e.code === 'KeyK') { reading = true; keys.clear(); return; }
   if (menu && n) { const hit = entries(s, menu).find(x => x.key === n[1]); if (hit) { choosing(hit); return; } if (num !== TOOLS.findIndex(t => t.id === menu!.tool)) return; }
@@ -97,8 +97,8 @@ function tick(dt: number) {
   if (done && !working && keys.size && !s.cards.length) sounds.fertig();
   if (!before && s.suspicion) sounds.alarm();
   motor(s.noisy && !paused && !reading);
-  if (s.day !== savedDay) { savedDay = s.day; store.set(JSON.stringify(s)); }
-  if (s.over) store.set(null);
+  if (s.day !== savedDay) { savedDay = s.day; writeSave(s); }
+  if (s.over) clearSave();
   drawHud(s, planNote, menu, { tool: t => { if (!shown) useTool(t, true); }, pause: () => { if (!shown) paused = true; }, pick: choosing, tab: t => { if (menu) menu.tab = t; }, calendar: () => { if (!shown) reading = true; } });
   dialogs();
 }
