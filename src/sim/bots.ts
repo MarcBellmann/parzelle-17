@@ -1,4 +1,5 @@
-import { CARDS, PLANTS, UPGRADES, type PlantId, type Tool, type UpgradeId } from './data';
+import { workbenchCard } from './cards';
+import { PLANTS, UPGRADES, type PlantId, type Tool, type UpgradeId } from './data';
 import { cellAt, timing } from './garden';
 import { CAN, DAYS, IDLE, choose, cropArea, endDay, newGame, seedCost, step, target, type Cell, type Input, type State } from './sim';
 import { HEDGE, cellPos } from './world';
@@ -57,7 +58,7 @@ export function play(b: Bot, seed: number): State {
     if (s.day !== day) {
       day = s.day; steps = 0;
       const u = UPGRADES.find(u => u.id === b.buys?.find(id => !s.owned.includes(id)));
-      if (u && s.money >= u.cost + 40) { const c = CARDS.werkbank(s.money, s.owned); s.cards.unshift(c); choose(s, c.acts!.indexOf(u.id)); }
+      if (u && s.money >= u.cost + 40) { const c = workbenchCard(s.money, s.owned); s.cards.unshift(c); choose(s, c.acts.indexOf(u.id)); }
     }
     if (++steps > 12000) throw new Error(`Tag ${s.day} endet nicht`);
     while (s.cards.length) choose(s, s.cards[0].id === 'heim' ? 1 : 0);

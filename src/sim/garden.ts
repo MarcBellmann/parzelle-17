@@ -24,22 +24,22 @@ function near(s: State, x: number, y: number, r: number, f: (c: Cell) => boolean
   return false;
 }
 export const blooming = (c: Cell) => !!c.plant && !!PLANTS[c.plant].flower && c.age >= PLANTS[c.plant].ripe;
-export interface Factor { text: string; grow: number; yield: number }
+export interface Factor { id: 'zeit' | 'schatten' | 'fest' | 'schlechterNachbar' | 'guterNachbar' | 'familie' | 'kompost' | 'bienen' | 'gepflegt' | 'gewaechshaus'; grow: number; yield: number }
 /** Alle Einflüsse auf eine (gedachte) Pflanze an diesem Ort. Die Anzeige nutzt dieselbe Liste wie die Regeln. */
 export function factors(s: State, x: number, y: number, id: PlantId): Factor[] {
   const c = cellAt(s, x, y)!, p = PLANTS[id], house = !!houseAt(s, x, y), out: Factor[] = [];
-  const add = (on: boolean, text: string, grow: number, yld: number) => { if (on) out.push({ text, grow, yield: yld }); };
+  const add = (on: boolean, id: Factor['id'], grow: number, yld: number) => { if (on) out.push({ id, grow, yield: yld }); };
   const when = c.plant ? (c.badTime ? 'spät' : 'gut') : timing(id, s.day, house);
-  add(when !== 'gut', 'falsche Zeit', 0.5, 0.6);
-  add(shaded(s, x, y) && !p.shade, 'zu schattig', 0.6, 0.8);
-  add(c.trampled >= TRAMPLED, 'Boden festgetreten', 0.6, 1);
-  add(near(s, x, y, 1, n => !!n.plant && p.bad.includes(n.plant)), 'schlechter Nachbar', 0.8, 0.75);
-  add(near(s, x, y, 1, n => !!n.plant && (p.good.includes(n.plant) || (!p.flower && n.plant === 'ringelblume'))), 'guter Nachbar', 1, 1.25);
-  add(c.last !== null && PLANTS[c.last].family === p.family, 'gleiche Familie wie zuvor', 1, 0.6);
-  add(near(s, x, y, 2, n => n.ground === 'kompost'), 'Kompost', 1, 1.25);
-  add(!!p.fruit && near(s, x, y, 3, n => n.ground === 'blumen' || blooming(n)), 'Bienen', 1, 1.25);
-  add(!!c.plant && c.age >= 1 && !c.neglected, 'gut gepflegt', 1, 1.3);
-  add(!!p.house && house, 'Gewächshaus', 1.25, 1.2);
+  add(when !== 'gut', 'zeit', 0.5, 0.6);
+  add(shaded(s, x, y) && !p.shade, 'schatten', 0.6, 0.8);
+  add(c.trampled >= TRAMPLED, 'fest', 0.6, 1);
+  add(near(s, x, y, 1, n => !!n.plant && p.bad.includes(n.plant)), 'schlechterNachbar', 0.8, 0.75);
+  add(near(s, x, y, 1, n => !!n.plant && (p.good.includes(n.plant) || (!p.flower && n.plant === 'ringelblume'))), 'guterNachbar', 1, 1.25);
+  add(c.last !== null && PLANTS[c.last].family === p.family, 'familie', 1, 0.6);
+  add(near(s, x, y, 2, n => n.ground === 'kompost'), 'kompost', 1, 1.25);
+  add(!!p.fruit && near(s, x, y, 3, n => n.ground === 'blumen' || blooming(n)), 'bienen', 1, 1.25);
+  add(!!c.plant && c.age >= 1 && !c.neglected, 'gepflegt', 1, 1.3);
+  add(!!p.house && house, 'gewaechshaus', 1.25, 1.2);
   return out;
 }
 export const growth = (f: Factor[]) => f.reduce((a, b) => a * b.grow, 1);

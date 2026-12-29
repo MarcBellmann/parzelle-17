@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { CARDS, PLANTS, PLANT_IDS, type PlantId, type UpgradeId } from '../src/sim/data';
+import { fireCard, grillCard, horstCard, workbenchCard } from '../src/sim/cards';
+import { PLANTS, PLANT_IDS, type PlantId, type UpgradeId } from '../src/sim/data';
 import { factors, shaded, timing } from '../src/sim/garden';
 import { CAN, action, castRay, checks, choose, cropArea, endDay, hidden, IDLE, load, maxHedge, newGame, planAt, seedCost, sees, command, goalsMet, GOALS, step, target, type State } from '../src/sim/sim';
 import { cellIndex } from '../src/sim/world';
@@ -67,15 +68,15 @@ describe('Wann', () => {
 });
 
 describe('Wo', () => {
-  const has = (s: State, x: number, y: number, id: PlantId) => factors(s, x, y, id).map(f => f.text);
+  const has = (s: State, x: number, y: number, id: PlantId) => factors(s, x, y, id).map(f => f.id);
   test('Hecke wirft Schatten, eine hohe weiter', () => {
     const s = fresh(); expect(shaded(s, 15, 11)).toBe(true); expect(shaded(s, 15, 10)).toBe(true); expect(shaded(s, 15, 9)).toBe(false); low(s); expect(shaded(s, 15, 10)).toBe(false);
-    expect(has(s, 15, 11, 'moehre')).toContain('zu schattig'); expect(has(s, 15, 11, 'salat')).not.toContain('zu schattig');
+    expect(has(s, 15, 11, 'moehre')).toContain('schatten'); expect(has(s, 15, 11, 'salat')).not.toContain('schatten');
   });
   test('Nachbarn, Fruchtfolge, Kompost, Bienen', () => {
-    const s = fresh(12); sow(s, 9, 6, 'zwiebel'); expect(has(s, 10, 6, 'moehre')).toContain('guter Nachbar'); expect(has(s, 10, 6, 'bohne')).toContain('schlechter Nachbar');
-    cell(s, 14, 8).last = 'kartoffel'; expect(has(s, 14, 8, 'tomate')).toContain('gleiche Familie wie zuvor');
-    cell(s, 16, 8).ground = 'kompost'; cell(s, 17, 8).ground = 'blumen'; expect(has(s, 14, 8, 'zucchini')).toEqual(expect.arrayContaining(['Kompost', 'Bienen'])); expect(has(s, 14, 8, 'moehre')).not.toContain('Bienen');
+    const s = fresh(12); sow(s, 9, 6, 'zwiebel'); expect(has(s, 10, 6, 'moehre')).toContain('guterNachbar'); expect(has(s, 10, 6, 'bohne')).toContain('schlechterNachbar');
+    cell(s, 14, 8).last = 'kartoffel'; expect(has(s, 14, 8, 'tomate')).toContain('familie');
+    cell(s, 16, 8).ground = 'kompost'; cell(s, 17, 8).ground = 'blumen'; expect(has(s, 14, 8, 'zucchini')).toEqual(expect.arrayContaining(['kompost', 'bienen'])); expect(has(s, 14, 8, 'moehre')).not.toContain('bienen');
   });
   test('Trampeln macht den Boden fest, Hacken lockert ihn', () => {
     const s = fresh(); Object.assign(s.player, { x: 10.5, y: 6.5 }); run(s, 4.1); expect(cell(s, 10, 6).trampled).toBe(4); face(s, 10, 6); run(s, 0.9, { work: true }); expect(cell(s, 10, 6).trampled).toBe(0);
@@ -116,7 +117,7 @@ describe('Bauen im laufenden Spiel', () => {
 });
 
 describe('Hof und Werkbank', () => {
-  const buy = (s: State, id: UpgradeId) => { const c = CARDS.werkbank(s.money, s.owned); s.cards = [c]; choose(s, c.acts!.indexOf(id)); s.cards = []; };
+  const buy = (s: State, id: UpgradeId) => { const c = workbenchCard(s.money, s.owned); s.cards = [c]; choose(s, c.acts.indexOf(id)); s.cards = []; };
   const rich = () => { const s = fresh(); s.money = 1000; return s; };
   test('gebaut wird bis an den oberen Rand, aber nicht in der Laube', () => { const s = fresh(); expect(planAt(s, 15, 1, 'beet')).toBe(''); expect(planAt(s, 8, 2, 'beet')).not.toBe(''); });
   test('Werkbank und letzte Tonne bleiben, eine zweite macht die erste frei', () => {
@@ -132,18 +133,18 @@ describe('Hof und Werkbank', () => {
 
 describe('Klein anfangen', () => {
   test('drei Felder bringen am ersten Abend einen Grill und Geld', () => {
-    const s = fresh(); for (const x of [9, 10, 11]) sow(s, x, 6, 'radieschen'); endDay(s); expect(s.money).toBe(35); expect(s.free).toEqual(['grill']); expect(s.cards.map(c => c.title)).toContain('Die ersten drei Felder');
+    const s = fresh(); for (const x of [9, 10, 11]) sow(s, x, 6, 'radieschen'); endDay(s); expect(s.money).toBe(35); expect(s.free).toEqual(['grill']); expect(s.cards.map(c => c.id)).toContain('etappe');
     s.cards = []; endDay(s); expect(s.money).toBe(35);
   });
   test('Monatsziel zählt den besten Tag', () => { const s = fresh(); const c = [9, 10, 11, 12].map(x => sow(s, x, 6, 'moehre')); endDay(s); c.forEach(c => Object.assign(c, { plant: null })); endDay(s); expect(s.best[0]).toBe(4); expect(goalsMet(s)).toBe(1); });
-  test('Pflege lohnt sich', () => { const s = fresh(12); const c = sow(s, 9, 6, 'moehre'); c.age = 5; expect(factors(s, 9, 6, 'moehre').map(f => f.text)).toContain('gut gepflegt'); c.weed = true; endDay(s); expect(factors(s, 9, 6, 'moehre').map(f => f.text)).not.toContain('gut gepflegt'); });
+  test('Pflege lohnt sich', () => { const s = fresh(12); const c = sow(s, 9, 6, 'moehre'); c.age = 5; expect(factors(s, 9, 6, 'moehre').map(f => f.id)).toContain('gepflegt'); c.weed = true; endDay(s); expect(factors(s, 9, 6, 'moehre').map(f => f.id)).not.toContain('gepflegt'); });
 });
 
 describe('Blumen, Grill und Feuer', () => {
   test('blühende Blumen heben den Frieden, zählen aber nicht als Gemüse', () => { const s = fresh(12); for (const x of [9, 10, 11, 12]) sow(s, x, 6, 'ringelblume').age = 9; expect(cropArea(s)).toBe(0); endDay(s); expect(s.peace).toBeGreaterThanOrEqual(52); });
   test('Strauß pflücken und Horst schenken', () => {
     const s = fresh(12); sow(s, 9, 6, 'ringelblume').age = 9; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true }); expect(s.bouquets).toBe(1);
-    s.cards = [CARDS.horst(false, true)]; choose(s, 2); expect(s.bouquets).toBe(0); expect(s.peace).toBe(62); expect(s.money).toBe(30);
+    s.cards = [horstCard(false, true)]; choose(s, 2); expect(s.bouquets).toBe(0); expect(s.peace).toBe(62); expect(s.money).toBe(30);
   });
   const party = (ground: 'grill' | 'feuer', minute: number) => { const s = fresh(6); s.weather.fill('mild'); s.minute = minute; cell(s, 15, 7).ground = ground; face(s, 15, 7); s.tool = 'hand'; run(s, 0.1, { work: true }); return s; };
   test('Bratwurst: alle kommen, Horst schaut nicht mehr', () => {
@@ -155,8 +156,8 @@ describe('Blumen, Grill und Feuer', () => {
   test('Lagerfeuer dauert bis 22 Uhr und wärmt den Frieden', () => {
     const s = party('feuer', 1140); choose(s, 0); s.cards = []; const p = s.peace; run(s, 60); expect(s.day).toBe(6); expect(s.minute).toBeGreaterThan(1200); expect(s.peace).toBeGreaterThan(p); run(s, 65); expect(s.day).toBe(7); expect(s.party).toBeNull();
   }, 20000);
-  test('Feuer bei Trockenheit kann einen Vermerk bringen', () => { let n = 0; for (let i = 0; i < 40; i++) { const s = newGame(i * 31); s.day = 14; s.weather.fill('trocken'); cell(s, 15, 7).ground = 'feuer'; s.cards = [CARDS.feuer(true)]; choose(s, 0); n += s.file; } expect(n).toBeGreaterThan(15); expect(n).toBeLessThan(40); });
-  test('ohne Geld bleibt nur „Doch nicht“', () => { const s = fresh(); s.money = 0; s.cards = [CARDS.grillen(0)]; choose(s, 0); expect(s.money).toBe(0); expect(s.party).toBeNull(); });
+  test('Feuer bei Trockenheit kann einen Vermerk bringen', () => { let n = 0; for (let i = 0; i < 40; i++) { const s = newGame(i * 31); s.day = 14; s.weather.fill('trocken'); cell(s, 15, 7).ground = 'feuer'; s.cards = [fireCard(true)]; choose(s, 0); n += s.file; } expect(n).toBeGreaterThan(15); expect(n).toBeLessThan(40); });
+  test('ohne Geld bleibt nur „Doch nicht“', () => { const s = fresh(); s.money = 0; s.cards = [grillCard(0)]; choose(s, 0); expect(s.money).toBe(0); expect(s.party).toBeNull(); });
 });
 
 describe('Feldauswahl', () => {
@@ -208,11 +209,11 @@ describe('Horst', () => {
     for (let d = 6; d < 13; d++) endDay(s); expect(s.file).toBe(3); expect(s.warnings).toBe(1);
   });
   test('früh nach Hause fahren umgeht die Kontrolle nicht', () => {
-    const s = fresh(3); endDay(s); expect(s.note).toBe(3); expect(s.cards.map(c => c.title)).toContain('Ihre Hecke');
+    const s = fresh(3); endDay(s); expect(s.note).toBe(3); expect(s.cards.map(c => c.id)).toContain('zettel');
   });
   test('gestutzte Hecke erledigt den Zettel', () => {
     const s = fresh(3); inspectAt(s); s.cards = []; low(s); endDay(s);
-    expect(s.note).toBeNull(); expect(s.warnings).toBe(0); expect(s.cards.map(c => c.title)).toContain('Nachmessung');
+    expect(s.note).toBeNull(); expect(s.warnings).toBe(0); expect(s.cards.map(c => c.id)).toContain('heckeGut');
   });
   test('ein Plausch lenkt ab', () => {
     const s = fresh(3); low(s); atGate(s); s.player.fy = 1; s.player.y = 11.4;
@@ -222,6 +223,10 @@ describe('Horst', () => {
 
 describe('Spielstand und Ende', () => {
   test('Speichern und Laden', () => { const s = newGame(3); expect(load(JSON.stringify(s))).toEqual(s); });
+  test('Stand der Version 4 behält den Garten und verwirft die Briefe', () => {
+    const s = newGame(3); s.money = 77; const old = { ...s, v: 4, cards: [{ id: 'info', title: 'Alt', text: 'Alt', choices: ['Ok'] }] };
+    expect(load(JSON.stringify(old))).toEqual({ ...s, cards: [] });
+  });
   test.each([null, '', '{', '{}', '{"v":1}', 'null'])('beschädigter Stand %s wird verworfen', t => { expect(load(t)).toBeNull(); });
   const last = (goals: number, file = 0, peace = 50) => { const s = fresh(32); low(s); s.inspections = 2; Object.assign(s, { best: GOALS.map((g, i) => (i < goals ? g : 0)), file, peace }); endDay(s); return s.over; };
   test('Enden', () => { expect(last(4)).toBe('kuendigung'); expect(last(5)).toBe('pacht'); expect(last(7, 0, 80)).toBe('vorstand'); expect(last(7, 1, 80)).toBe('pacht'); });

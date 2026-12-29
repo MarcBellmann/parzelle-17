@@ -1,5 +1,6 @@
-import { BUILDS, UPGRADES, CARDS, MONTHS, PLANTS, WEATHER, type BuildId, type Card, type Ground, type PlantId, type Tool, type UpgradeId, type Weather } from './data';
-import { TRAMPLED, blooming, cellAt, clear, factors, harvestValue, houseAt, monthOf, night, shaded, timing } from './garden';
+import { grillCard, fireCard, horstCard, info, workbenchCard, type Card, type Offence } from './cards';
+import { BUILDS, UPGRADES, PLANTS, type BuildId, type Ground, type PlantId, type Tool, type UpgradeId, type Weather } from './data';
+import { TRAMPLED, blooming, cellAt, clear, harvestValue, houseAt, monthOf, night, timing } from './garden';
 import { BUILD, GATE_X, HEDGE, HEDGE_MAX, cellIndex, inBuild, tileAt } from './world';
 
 export const DAYS = 32, CAN = 12, CATCH = 3;
@@ -7,7 +8,7 @@ export const DAYS = 32, CAN = 12, CATCH = 3;
 export const GOALS = [4, 8, 14, 20, 28, 37, 37], GOALS_NEEDED = 5;
 const STAGES = [3, 8, 14, 20, 28, 37], GIFT = [5, 10, 0, 15, 20, 25];
 const BLOCKING: (Ground | null)[] = ['tonne', 'kompost', 'grill', 'feuer', 'werkbank'];
-export const START = 8 * 60, END = 20 * 60, REST = [13 * 60, 15 * 60] as const;
+export const START = 8 * 60, END = 20 * 60, REST = [13 * 60, 15 * 60] as const, FIRE_FROM = 17 * 60, FIRE_COST = 3;
 export const VIEW = { range: 8, half: (35 * Math.PI) / 180 };
 const PATH_Y = 13.6, HOME = { x: 3.5, y: 9.5 };
 
@@ -16,7 +17,7 @@ export interface Party { kind: 'grill' | 'feuer'; x: number; y: number; until: n
 export interface Guest { who: 'yildiz' | 'jonas'; x: number; y: number; moving: boolean }
 export interface House { x: number; y: number; size: number; built: boolean }
 export interface State {
-  v: 4; seed: number; day: number; minute: number; tempo: number;
+  v: 5; seed: number; day: number; minute: number; tempo: number;
   player: { x: number; y: number; fx: number; fy: number; duck: boolean; moving: boolean };
   tool: Tool; seedKind: PlantId; motor: boolean; akku: boolean; owned: UpgradeId[]; can: number; basket: number; money: number; peace: number;
   cells: Cell[]; houses: House[]; permit: 'keine' | 'da' | number; best: number[]; stage: number; free: BuildId[]; build: BuildId; bouquets: number; party: Party | null; guests: Guest[]; grilled: boolean; hedge: number[]; weather: Weather[];
@@ -38,7 +39,7 @@ const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
 export function newGame(seed: number, tempo = 8): State {
   const s: State = {
-    v: 4, seed: seed | 0, day: 1, minute: START, tempo,
+    v: 5, seed: seed | 0, day: 1, minute: START, tempo,
     player: { x: 12.5, y: 11.4, fx: 0, fy: -1, duck: false, moving: false },
     tool: 'hacke', seedKind: 'radieschen', motor: false, akku: false, owned: [], can: CAN, basket: 0, money: 30, peace: 50,
     cells: Array.from({ length: BUILD.w * BUILD.h }, (): Cell => ({ ground: 'wild', plan: null, plant: null, age: 0, dry: 0, wet: false, weed: false, badTime: false, neglected: false, trampled: 0, last: null, harvested: null })),
@@ -47,7 +48,7 @@ export function newGame(seed: number, tempo = 8): State {
     horst: { ...HOME, angle: -Math.PI / 2, moving: false },
     suspicion: 0, distractedUntil: 0, chatted: false, noiseUntil: 0, noiseX: 0, noiseY: 0,
     inspections: 0, note: null, noiseCaught: false, file: 0, warnings: 0,
-    work: { key: '', t: 0 }, noisy: false, locked: false, cards: [CARDS.tag1()], over: null,
+    work: { key: '', t: 0 }, noisy: false, locked: false, cards: [info({ id: 'tag1' })], over: null,
   };
   s.hedge = s.hedge.map((_, i) => (i === GATE_X - HEDGE.x ? 0 : 130 + Math.floor(random(s) * 8)));
   for (let x = 9; x < 15; x++) s.cells[cellIndex(x, 6)].ground = 'beet';
@@ -69,7 +70,7 @@ export const resting = (s: State) => s.minute >= REST[0] && s.minute < REST[1];
 export const has = (s: State, u: UpgradeId) => s.owned.includes(u);
 export const canMax = (s: State) => (has(s, 'kanne') ? CAN * 2 : CAN);
 /** Die Werkbank bleibt, und eine Wasserstelle braucht der Garten immer. */
-const fixed = (s: State, c: Cell) => c.ground === 'werkbank' || (c.ground === 'tonne' && s.cells.filter(n => n.ground === 'tonne').length < 2);
+export const fixed = (s: State, c: Cell) => c.ground === 'werkbank' || (c.ground === 'tonne' && s.cells.filter(n => n.ground === 'tonne').length < 2);
 export const seedCost = (s: State, p: PlantId) => (p === 'radieschen' && s.money < PLANTS[p].cost ? 0 : PLANTS[p].cost);
 const REACH = 1.3;
 const facing = (s: State) => ({ x: Math.floor(s.player.x + s.player.fx * 0.75), y: Math.floor(s.player.y + s.player.fy * 0.75) });
@@ -120,7 +121,12 @@ export function hidden(s: State) { return s.player.duck && s.player.y >= HEDGE.y
 export const seesPlayer = (s: State) => !hidden(s) && sees(s, s.player.x, s.player.y);
 
 // ---------- Handeln ----------
-export interface Action { key: string; label: string; time: number; noisy?: boolean; once?: boolean; run: () => void }
+/** Was getan wird, als Daten. Die Beschriftung entsteht in src/text. */
+export type What =
+  | { do: 'grillen' | 'feuer' | 'werkbank' | 'roden' | 'rasen' | 'jaeten' | 'lockern' | 'giessen' | 'fuellen' | 'antrag' | 'antragFragen' | 'hausAbbauen' | 'feierabend' | 'reden' }
+  | { do: 'anlegen' | 'haus' | 'geplantesHaus'; build: BuildId; cost: number }
+  | { do: 'saeen'; plant: PlantId; cost: number } | { do: 'ernten' | 'herausnehmen'; plant: PlantId } | { do: 'schneiden'; shears: Shears };
+export interface Action { key: string; what: What; time: number; noisy?: boolean; once?: boolean; run: () => void }
 /** Darf man hier laufen? Tonne und Kompost stehen im Weg. */
 const walkable = (s: State, x: number, y: number) => {
   const tx = Math.floor(x), ty = Math.floor(y), c = cellAt(s, tx, ty);
@@ -139,36 +145,36 @@ function oneTile(s: State, x: number, y: number): Action | null {
   const t = tileAt(x, y), at = `${s.tool}:${x}:${y}`;
   if (t === 'bau') {
     const c = cellAt(s, x, y)!;
-    if (c.ground === 'grill' && s.tool !== 'bauen') return s.grilled || s.party || resting(s) ? null : { key: 'grill', label: 'Grillen', time: 0, once: true, run: () => { s.cards.push(CARDS.grillen(s.money)); } };
-    if (c.ground === 'feuer' && s.tool !== 'bauen') return s.party || s.minute < 17 * 60 || s.money < 3 ? null : { key: 'feuer', label: 'Feuer machen', time: 0, once: true, run: () => { s.cards.push(CARDS.feuer(fireBan(s))); } };
-    if (c.ground === 'werkbank' && s.tool !== 'bauen') return { key: 'werkbank', label: 'Werkzeug bestellen', time: 0, once: true, run: () => { s.cards.push(CARDS.werkbank(s.money, s.owned)); } };
+    if (c.ground === 'grill' && s.tool !== 'bauen') return s.grilled || s.party || resting(s) ? null : { key: 'grill', what: { do: 'grillen' }, time: 0, once: true, run: () => { s.cards.push(grillCard(s.money)); } };
+    if (c.ground === 'feuer' && s.tool !== 'bauen') return s.party || s.minute < FIRE_FROM || s.money < FIRE_COST ? null : { key: 'feuer', what: { do: 'feuer' }, time: 0, once: true, run: () => { s.cards.push(fireCard(fireBan(s))); } };
+    if (c.ground === 'werkbank' && s.tool !== 'bauen') return { key: 'werkbank', what: { do: 'werkbank' }, time: 0, once: true, run: () => { s.cards.push(workbenchCard(s.money, s.owned)); } };
     if (s.tool === 'hacke' || s.tool === 'bauen') {
       const h = houseAt(s, x, y, false);
-      if (h && !h.built) { const b = BUILDS.find(b => b.id === `haus${h.size}`)!; if (s.money >= b.cost) return { key: at, label: `${b.name} bauen (${b.cost} €)`, time: b.time, run: () => { pay(s, b.id); h.built = true; } }; }
+      if (h && !h.built) { const b = BUILDS.find(b => b.id === `haus${h.size}`)!; if (s.money >= b.cost) return { key: at, what: { do: 'geplantesHaus', build: b.id, cost: b.cost }, time: b.time, run: () => { pay(s, b.id); h.built = true; } }; }
       else if (c.plan && !c.plant && !fixed(s, c)) {
         const b = BUILDS.find(b => b.id === c.plan), cost = b ? buildCost(s, b.id) : 0, onMe = BLOCKING.includes(c.plan) && tooClose(s, x, y);
-        if (s.money >= cost && !onMe) return { key: at, label: `${b ? `${b.name} anlegen` : 'Rasen anlegen'}${cost ? ` (${cost} €)` : ''}`, time: b?.time ?? 1, run: () => { if (b) pay(s, b.id); Object.assign(c, { ground: c.plan, plan: null, weed: false, trampled: 0, harvested: null }); } };
+        if (s.money >= cost && !onMe) return { key: at, what: b ? { do: 'anlegen', build: b.id, cost } : { do: 'rasen' }, time: b?.time ?? 1, run: () => { if (b) pay(s, b.id); Object.assign(c, { ground: c.plan, plan: null, weed: false, trampled: 0, harvested: null }); } };
       }
       else if (s.tool === 'bauen') { const f = facing(s); return f.x === x && f.y === y ? buildHere(s, x, y, at) : null; }
-      else if (c.ground === 'wild') return { key: at, label: 'Beet roden', time: 2, run: () => { c.ground = 'beet'; } };
+      else if (c.ground === 'wild') return { key: at, what: { do: 'roden' }, time: 2, run: () => { c.ground = 'beet'; } };
     }
-    if ((s.tool === 'hacke' || s.tool === 'hand') && c.weed) return { key: at, label: 'Unkraut jäten', time: 0.8, run: () => { c.weed = false; } };
-    if (s.tool === 'hacke' && c.ground === 'beet' && c.trampled >= TRAMPLED) return { key: at, label: 'Boden lockern', time: 0.8, run: () => { c.trampled = 0; } };
-    if (s.tool === 'kanne' && c.plant && !c.wet && (s.can > 0 || has(s, 'schlauch'))) return { key: at, label: 'Gießen', time: 0.35, run: () => { c.wet = true; if (!has(s, 'schlauch')) s.can--; } };
+    if ((s.tool === 'hacke' || s.tool === 'hand') && c.weed) return { key: at, what: { do: 'jaeten' }, time: 0.8, run: () => { c.weed = false; } };
+    if (s.tool === 'hacke' && c.ground === 'beet' && c.trampled >= TRAMPLED) return { key: at, what: { do: 'lockern' }, time: 0.8, run: () => { c.trampled = 0; } };
+    if (s.tool === 'kanne' && c.plant && !c.wet && (s.can > 0 || has(s, 'schlauch'))) return { key: at, what: { do: 'giessen' }, time: 0.35, run: () => { c.wet = true; if (!has(s, 'schlauch')) s.can--; } };
     if (s.tool === 'saat' && c.ground === 'beet' && !c.plan && !c.plant && !c.weed) {
       const cost = seedCost(s, s.seedKind), id = s.seedKind;
-      if (cost <= s.money) return { key: at, label: `${PLANTS[id].name} setzen (${cost ? `${cost} €` : 'gratis'})`, time: 0.6, run: () => { s.money -= cost; Object.assign(c, { plant: id, age: 0, dry: 0, wet: false, harvested: null, neglected: false, badTime: timing(id, s.day, !!houseAt(s, x, y)) !== 'gut' }); } };
+      if (cost <= s.money) return { key: at, what: { do: 'saeen', plant: id, cost }, time: 0.6, run: () => { s.money -= cost; Object.assign(c, { plant: id, age: 0, dry: 0, wet: false, harvested: null, neglected: false, badTime: timing(id, s.day, !!houseAt(s, x, y)) !== 'gut' }); } };
     }
-    if (s.tool === 'korb' && c.plant && c.age >= PLANTS[c.plant].ripe) return { key: at, label: PLANTS[c.plant].flower ? 'Strauß pflücken' : `${PLANTS[c.plant].name} ernten`, time: 0.4, run: () => {
+    if (s.tool === 'korb' && c.plant && c.age >= PLANTS[c.plant].ripe) return { key: at, what: { do: 'ernten', plant: c.plant }, time: 0.4, run: () => {
       const p = PLANTS[c.plant!]; if (p.flower) s.bouquets++; else s.basket += harvestValue(s, x, y, c.plant!);
       if (p.again) c.age = p.ripe - p.again; else clear(c, s.day);
     } };
   }
   if (t === 'hecke' && s.tool === 'schere') {
     const i = x - HEDGE.x;
-    if (s.hedge[i] > 120) return { key: at, label: s.motor ? 'Motorschere' : s.akku ? 'Akkuschere' : 'Hecke schneiden', time: s.motor ? 1 : s.akku ? 1.5 : 4, noisy: s.motor, run: () => { s.hedge[i] = 115; } };
+    if (s.hedge[i] > 120) return { key: at, what: { do: 'schneiden', shears: shears(s) }, time: { motor: 1, akku: 1.5, hand: 4 }[shears(s)], noisy: s.motor, run: () => { s.hedge[i] = 115; } };
   }
-  if (cellAt(s, x, y)?.ground === 'tonne' && s.can < canMax(s) && !has(s, 'schlauch')) return { key: at, label: 'Kanne füllen', time: 1, run: () => { s.can = canMax(s); } };
+  if (cellAt(s, x, y)?.ground === 'tonne' && s.can < canMax(s) && !has(s, 'schlauch')) return { key: at, what: { do: 'fuellen' }, time: 1, run: () => { s.can = canMax(s); } };
   return null;
 }
 const tooClose = (s: State, x: number, y: number) => Math.abs(s.player.x - x - 0.5) < 0.8 && Math.abs(s.player.y - y - 0.5) < 0.8;
@@ -179,97 +185,64 @@ export function houseSpot(s: State, size: number) {
 }
 /** Bauen direkt vor der Figur, ohne vorher zu planen. */
 function buildHere(s: State, x: number, y: number, key: string): Action | null {
-  const id = s.build, b = BUILDS.find(b => b.id === id)!, c = cellAt(s, x, y)!, cost = buildCost(s, id), price = cost ? ` (${cost} €)` : '';
+  const id = s.build, b = BUILDS.find(b => b.id === id)!, c = cellAt(s, x, y)!, cost = buildCost(s, id);
   if (id === 'haus2' || id === 'haus3') {
-    if (s.permit !== 'da') return { key: 'antrag', label: s.permit === 'keine' ? 'Formular 12b ausfüllen' : 'Nach dem Antrag fragen', time: 0, once: true, run: () => { planAt(s, x, y, id); } };
+    if (s.permit !== 'da') return { key: 'antrag', what: { do: s.permit === 'keine' ? 'antrag' : 'antragFragen' }, time: 0, once: true, run: () => { planAt(s, x, y, id); } };
     const size = id === 'haus2' ? 2 : 3, at = houseSpot(s, size);
-    return s.money < cost || houseProblem(s, at.x, at.y, size) ? null : { key, label: b.name + price, time: b.time, once: true, run: () => { pay(s, id); s.houses.push({ ...at, size, built: true }); s.permit = 'keine'; } };
+    return s.money < cost || houseProblem(s, at.x, at.y, size) ? null : { key, what: { do: 'haus', build: id, cost }, time: b.time, once: true, run: () => { pay(s, id); s.houses.push({ ...at, size, built: true }); s.permit = 'keine'; } };
   }
   if (fixed(s, c)) return null;
   if (id === 'entfernen') {
-    if (houseAt(s, x, y)) return { key, label: 'Gewächshaus abbauen', time: 3, once: true, run: () => { planAt(s, x, y, id); } };
-    if (c.plant) return { key, label: `${PLANTS[c.plant].name} herausnehmen`, time: 1, once: true, run: () => { clear(c, null); } };
-    return c.ground === 'gras' ? null : { key, label: 'Rasen anlegen', time: b.time, run: () => { Object.assign(c, { ground: 'gras', weed: false, trampled: 0, harvested: null }); } };
+    if (houseAt(s, x, y)) return { key, what: { do: 'hausAbbauen' }, time: 3, once: true, run: () => { planAt(s, x, y, id); } };
+    if (c.plant) return { key, what: { do: 'herausnehmen', plant: c.plant }, time: 1, once: true, run: () => { clear(c, null); } };
+    return c.ground === 'gras' ? null : { key, what: { do: 'rasen' }, time: b.time, run: () => { Object.assign(c, { ground: 'gras', weed: false, trampled: 0, harvested: null }); } };
   }
   if (c.ground === id || c.plant || s.money < cost || (BLOCKING.includes(id) && (tooClose(s, x, y) || houseAt(s, x, y, false)))) return null;
-  return { key, label: `${b.name} anlegen${price}`, time: b.time, once: BLOCKING.includes(id), run: () => { pay(s, id); Object.assign(c, { ground: id, plan: null, weed: false, trampled: 0, harvested: null }); } };
+  return { key, what: { do: 'anlegen', build: id, cost }, time: b.time, once: BLOCKING.includes(id), run: () => { pay(s, id); Object.assign(c, { ground: id, plan: null, weed: false, trampled: 0, harvested: null }); } };
 }
 /** Was würde die Handlungstaste gerade tun? */
 export function action(s: State): Action | null {
   const { x, y } = target(s), t = tileAt(x, y), onTile = tileAction(s, x, y);
   if (onTile) return onTile;
   const near = Math.hypot(s.horst.x - s.player.x, s.horst.y - s.player.y) < 2.6;
-  if (t === 'tor' && !(near && !s.chatted)) return { key: 'tor', label: 'Feierabend machen', time: 0, once: true, run: () => { s.cards.push(CARDS.heim()); } };
-  if (near) return { key: 'horst', label: 'Mit Horst reden', time: 0, once: true, run: () => { s.cards.push(s.chatted ? CARDS.schonGeredet() : CARDS.horst(s.money >= 2, s.bouquets > 0)); } };
+  if (t === 'tor' && !(near && !s.chatted)) return { key: 'tor', what: { do: 'feierabend' }, time: 0, once: true, run: () => { s.cards.push({ id: 'heim', acts: ['ja', 'nein'] }); } };
+  if (near) return { key: 'horst', what: { do: 'reden' }, time: 0, once: true, run: () => { s.cards.push(s.chatted ? info({ id: 'schonGeredet' }) : horstCard(s.money >= 2, s.bouquets > 0)); } };
   return null;
-}
-/** Hinweis, wenn die Handlungstaste gerade nichts tut. */
-export function hint(s: State): string {
-  const { x, y } = target(s), t = tileAt(x, y);
-  if (s.tool === 'bauen') {
-    const b = BUILDS.find(b => b.id === s.build)!, c = cellAt(s, x, y);
-    if (t !== 'bau') return `${b.info} Hier kann man nichts anlegen.`;
-    return s.money < buildCost(s, b.id) ? `${b.name} kostet ${b.cost} €. So viel hast du noch nicht.` : c && fixed(s, c) ? 'Das wird hier gebraucht.' : c?.plant ? 'Hier wächst noch etwas.' : b.info;
-  }
-  if (t === 'hecke' && s.tool !== 'schere') return 'Für die Hecke brauchst du die Heckenschere (4).';
-  if (t !== 'bau') return '';
-  const c = cellAt(s, x, y)!, h = houseAt(s, x, y, false), shade = shaded(s, x, y) ? ' · Schatten' : '';
-  if (c.ground === 'grill') return s.grilled ? 'Für heute ist die Kohle verbraucht.' : resting(s) ? 'In der Mittagsruhe raucht hier nichts.' : '';
-  if (c.ground === 'feuer') return s.party?.kind === 'feuer' ? 'Bleib in der Nähe, das hebt den Frieden.' : s.minute < 17 * 60 ? 'Feuer gibt es ab 17 Uhr.' : s.money < 3 ? 'Holz kostet 3 €.' : '';
-  if (h && !h.built) return s.tool === 'hacke' ? 'Für das Gewächshaus fehlt noch Geld.' : 'Geplantes Gewächshaus. Bauen mit der Hacke (1).';
-  if (c.plan) return s.tool === 'hacke' ? 'Dafür reicht das Geld noch nicht, oder du stehst im Weg.' : 'Hier ist etwas geplant. Bauen mit der Hacke (1).';
-  if (c.ground === 'wild') return 'Verwildert. Mit der Hacke (1) wird ein Beet daraus.' + shade;
-  if (c.weed) return 'Unkraut bremst das Wachstum. Hacke (1) hilft.';
-  if (s.tool === 'kanne' && s.can === 0 && !has(s, 'schlauch')) return 'Die Kanne ist leer. Die Tonne steht auf dem Hof vor der Laube.';
-  if (s.tool === 'saat' && !c.plant && c.ground === 'beet' && s.money < seedCost(s, s.seedKind)) return 'Dafür reicht das Geld nicht.';
-  if (c.plant) {
-    const p = PLANTS[c.plant], f = factors(s, x, y, c.plant).map(f => `${f.grow * f.yield >= 1 ? '+' : '−'} ${f.text}`);
-    return `${p.name}: ${c.age >= p.ripe ? (p.flower ? 'blüht (Strauß pflücken mit Korb, 5)' : 'reif (Korb, 5)') : `${Math.floor((c.age / p.ripe) * 100)} %`}${c.wet ? ', gegossen' : c.dry >= 2 ? ', kurz vorm Vertrocknen' : c.dry ? ', trocken' : ''}${f.length ? ` · ${f.join(', ')}` : ''}`;
-  }
-  return c.ground === 'beet' && s.tool !== 'saat' ? 'Leeres Beet. Saatgut (3) wählen.' + shade : '';
-}
-/** Vorschau vor dem Säen: Was spricht hier und heute für oder gegen diese Pflanze? */
-export function sowingAdvice(s: State): string {
-  const { x, y } = target(s), c = cellAt(s, x, y), p = PLANTS[s.seedKind], when = timing(s.seedKind, s.day, !!houseAt(s, x, y));
-  if (s.tool !== 'saat' || !c || c.ground !== 'beet' || c.plant) return '';
-  const notes = factors(s, x, y, s.seedKind).filter(f => f.text !== 'falsche Zeit').map(f => `${f.grow * f.yield >= 1 ? '+' : '−'} ${f.text}`);
-  if (when !== 'gut') notes.unshift(`− zu ${when}${when === 'früh' && p.frost ? ', Frostgefahr' : ''}`);
-  if (s.day + p.ripe > DAYS) notes.unshift(p.flower ? '− blüht nicht mehr' : '− wird nicht mehr reif');
-  if (p.flower && !notes.length) return 'guter Platz, gute Zeit · blühende Blumen heben den Frieden';
-  return notes.join(', ') || 'guter Platz, gute Zeit';
 }
 
 // ---------- Bauplan ----------
-function houseProblem(s: State, x: number, y: number, size: number): string {
+/** Rückmeldung beim Vormerken. Leer heißt: hat geklappt. */
+export type PlanNote = '' | 'ausserhalb' | 'gebraucht' | 'passtNicht' | 'besetzt' | 'bewachsen' | 'imHaus' | 'abgebaut';
+function houseProblem(s: State, x: number, y: number, size: number): PlanNote {
   for (let yy = y; yy < y + size; yy++) for (let xx = x; xx < x + size; xx++) {
     const n = cellAt(s, xx, yy);
-    if (!n) return 'Das Gewächshaus passt hier nicht hin.';
-    if (houseAt(s, xx, yy, false) || BLOCKING.includes(n.ground) || BLOCKING.includes(n.plan)) return 'Hier steht schon etwas.';
+    if (!n) return 'passtNicht';
+    if (houseAt(s, xx, yy, false) || BLOCKING.includes(n.ground) || BLOCKING.includes(n.plan)) return 'besetzt';
   }
   return '';
 }
 /** Merkt eine Kachel vor (Mausklick). Gibt bei einem Hindernis den Grund zurück. */
-export function planAt(s: State, x: number, y: number, id: BuildId): string {
-  if (!inBuild(x, y)) return 'Hier kann man nichts anlegen.';
+export function planAt(s: State, x: number, y: number, id: BuildId): PlanNote {
+  if (!inBuild(x, y)) return 'ausserhalb';
   const c = cellAt(s, x, y)!, h = houseAt(s, x, y, false);
-  if (fixed(s, c)) return 'Das wird hier gebraucht.';
+  if (fixed(s, c)) return 'gebraucht';
   if (id === 'haus2' || id === 'haus3') {
-    if (s.permit === 'keine') { s.cards.push(CARDS.antrag()); return ''; }
-    if (s.permit !== 'da') { s.cards.push(CARDS.antragLaeuft(Math.max(1, s.permit - s.day))); return ''; }
+    if (s.permit === 'keine') { s.cards.push({ id: 'antrag', acts: ['ja', 'nein'] }); return ''; }
+    if (s.permit !== 'da') { s.cards.push(info({ id: 'antragLaeuft', days: Math.max(1, s.permit - s.day) })); return ''; }
     const size = id === 'haus2' ? 2 : 3;
     const problem = houseProblem(s, x, y, size);
     if (problem) return problem;
     s.houses.push({ x, y, size, built: false }); s.permit = 'keine'; return '';
   }
   if (id === 'entfernen') {
-    if (h) { s.houses.splice(s.houses.indexOf(h), 1); if (h.built) s.money += Math.floor(BUILDS.find(b => b.id === `haus${h.size}`)!.cost / 2); else s.permit = 'da'; return h.built ? 'Gewächshaus abgebaut und zum halben Preis verkauft.' : ''; }
+    if (h) { s.houses.splice(s.houses.indexOf(h), 1); if (h.built) s.money += Math.floor(BUILDS.find(b => b.id === `haus${h.size}`)!.cost / 2); else s.permit = 'da'; return h.built ? 'abgebaut' : ''; }
     if (c.plan) { c.plan = null; return ''; }
-    if (c.plant) return 'Hier wächst noch etwas.';
+    if (c.plant) return 'bewachsen';
     if (c.ground !== 'gras') c.plan = 'gras';
     return '';
   }
-  if (c.plant) return 'Hier wächst noch etwas.';
-  if (h && BLOCKING.includes(id)) return 'Nicht im Gewächshaus.';
+  if (c.plant) return 'bewachsen';
+  if (h && BLOCKING.includes(id)) return 'imHaus';
   c.plan = c.ground === id ? null : id;
   return '';
 }
@@ -337,12 +310,12 @@ function moveHorst(s: State, dt: number) {
 
 function inspect(s: State) {
   const bad = maxHedge(s) > HEDGE_MAX;
-  if (bad && s.note === null) { s.note = s.day; s.cards.push(CARDS.zettel(maxHedge(s))); }
-  else if (bad && s.day - s.note! >= 3) { s.note = s.day; warn(s, `bei Ihrer Hecke wurde nach Ablauf der Frist erneut eine Überhöhe von ${maxHedge(s) - HEDGE_MAX} cm festgestellt. Es herrschte Windstille.`); }
-  else if (!bad && s.note !== null) { s.note = null; addPeace(s, 5); s.cards.push(CARDS.heckeGut()); }
+  if (bad && s.note === null) { s.note = s.day; s.cards.push(info({ id: 'zettel', cm: maxHedge(s) })); }
+  else if (bad && s.day - s.note! >= 3) { s.note = s.day; warn(s, { type: 'hecke', over: maxHedge(s) - HEDGE_MAX }); }
+  else if (!bad && s.note !== null) { s.note = null; addPeace(s, 5); s.cards.push(info({ id: 'heckeGut' })); }
 }
-function warn(s: State, why: string) { s.file++; addPeace(s, -6);
-  if (s.file % 3 === 0) { s.warnings++; s.cards.push(CARDS.abmahnung(why)); } else s.cards.push(CARDS.vermerk(why, s.file));
+function warn(s: State, why: Offence) { s.file++; addPeace(s, -6);
+  if (s.file % 3 === 0) { s.warnings++; s.cards.push(info({ id: 'abmahnung', why })); } else s.cards.push(info({ id: 'vermerk', why, count: s.file }));
  }
 
 export function step(s: State, rawDt: number, input: Input) {
@@ -382,25 +355,25 @@ export function step(s: State, rawDt: number, input: Input) {
   s.suspicion = offence && seesPlayer(s) ? s.suspicion + dt : Math.max(0, s.suspicion - dt);
   if (s.suspicion >= CATCH) {
     s.suspicion = 0; s.noiseCaught = true; s.noiseUntil = 0;
-    warn(s, 'Sie haben während der Mittagsruhe eine motorbetriebene Heckenschere geführt. Der Zeuge H. gibt an, er habe „fast geschlafen“.');
+    warn(s, { type: 'laerm' });
   }
   if (s.minute >= closing(s)) endDay(s);
 }
 
 export function choose(s: State, i: number) {
   const c = s.cards[0];
-  if (!c || !c.choices[i] || c.off?.[i]) return;
+  const act = c?.acts[i];
+  if (!act || c.off?.[i]) return;
   s.cards.shift();
-  if (c.id === 'heim' && i === 0) endDay(s);
-  if (c.id === 'antrag' && i === 0) s.permit = s.day + 3;
-  const act = c.acts?.[i];
+  if (c.id === 'heim' && act === 'ja') endDay(s);
+  if (c.id === 'antrag' && act === 'ja') s.permit = s.day + 3;
   if (c.id === 'horst') {
     s.chatted = true;
     addPeace(s, act === 'strauss' ? 12 : act === 'bier' ? 8 : 4);
-    if (act === 'mulch') { s.distractedUntil = s.minute + 60; s.cards.push(CARDS.mulch()); }
-    if (act === 'wetter') s.cards.push(CARDS.wetter(s.weather[s.day] ?? null));
-    if (act === 'bier') { s.money -= 2; s.distractedUntil = s.minute + 120; s.cards.push(CARDS.bier()); }
-    if (act === 'strauss') { s.bouquets--; s.distractedUntil = s.minute + 30; s.cards.push(CARDS.strauss()); }
+    if (act === 'mulch') { s.distractedUntil = s.minute + 60; s.cards.push(info({ id: 'mulch' })); }
+    if (act === 'wetter') s.cards.push(info({ id: 'wetter', weather: s.weather[s.day] ?? null }));
+    if (act === 'bier') { s.money -= 2; s.distractedUntil = s.minute + 120; s.cards.push(info({ id: 'bier' })); }
+    if (act === 'strauss') { s.bouquets--; s.distractedUntil = s.minute + 30; s.cards.push(info({ id: 'strauss' })); }
   }
   if (c.id === 'werkbank' && act !== 'nein') {
     const u = UPGRADES.find(u => u.id === act)!;
@@ -410,17 +383,17 @@ export function choose(s: State, i: number) {
   }
   if (c.id === 'grillen' && act !== 'nein') {
     const wurst = act === 'wurst'; s.grilled = true; s.money -= wurst ? 6 : 2; s.distractedUntil = 0;
-    addPeace(s, wurst ? 10 : 5); startParty(s, 'grill', s.minute + 120, wurst); s.cards.push(wurst ? CARDS.wurst() : CARDS.gemuese());
+    addPeace(s, wurst ? 10 : 5); startParty(s, 'grill', s.minute + 120, wurst); s.cards.push(wurst ? info({ id: 'wurst' }) : info({ id: 'gemuese' }));
   }
   if (c.id === 'feuer' && act === 'an') {
-    s.money -= 3; s.distractedUntil = 0;
-    startParty(s, 'feuer', 22 * 60, true); addPeace(s, 4); s.cards.push(CARDS.feuerGeschichte(s.day));
-    if (fireBan(s) && random(s) < 0.7) warn(s, 'Sie haben trotz Waldbrandgefahr ein Feuer entzündet. Der Zeuge H. saß zur Beweissicherung bis zum Schluss daneben.');
+    s.money -= FIRE_COST; s.distractedUntil = 0;
+    startParty(s, 'feuer', 22 * 60, true); addPeace(s, 4); s.cards.push(info({ id: 'feuerGeschichte', day: s.day }));
+    if (fireBan(s) && random(s) < 0.7) warn(s, { type: 'feuer' });
   }
 }
 
 export function endDay(s: State) {
-  const w = s.weather[s.day - 1], lines: string[] = [];
+  const w = s.weather[s.day - 1], sold = s.basket;
   s.cards = [];
   if (s.day >= 3 && s.inspections < 2) { s.inspections = 2; inspect(s); } // Horst misst auch, wenn du schon weg bist
   const letters = s.cards;
@@ -428,22 +401,15 @@ export function endDay(s: State) {
   if (month < GOALS.length) s.best[month] = Math.max(s.best[month], area);
   const blooms = s.cells.filter(blooming).length, praise = Math.min(3, Math.ceil(blooms / 3));
   const { frozen, dried, weeds, ripe } = night(s, w, () => random(s));
-  if (s.basket) { lines.push(`Verkauf am Gartentor: ${s.basket} €.`); s.money += s.basket; s.basket = 0; }
-  if (w === 'regen') lines.push('Es hat geregnet. Alle Beete im Freien sind versorgt.');
-  if (w === 'frost') lines.push('Nachts hat es gefroren.');
-  if (frozen) lines.push(`Erfrorene Pflanzen: ${frozen}. Der Baumarkt freut sich auf dich.`);
-  if (dried) lines.push(`Vertrocknete Felder: ${dried}.`);
-  if (weeds) lines.push(`Neues Unkraut: ${weeds}.`);
-  if (ripe) lines.push(`Neu erntereif: ${ripe}.`);
-  if (blooms) { addPeace(s, praise); lines.push(`Deine Blumen werden vom Weg aus bewundert (+${praise} Frieden).`); }
-  if (month < GOALS.length) lines.push(`Gemüse: ${area} Felder. Ziel im ${MONTHS[month]}: ${GOALS[month]}${s.best[month] >= GOALS[month] ? ', geschafft.' : '.'}`);
+  s.money += sold; s.basket = 0;
+  if (blooms) addPeace(s, praise);
   while (s.stage < STAGES.length && area >= STAGES[s.stage]) { // Etappen belohnen den kleinen Anfang
     s.money += GIFT[s.stage]; addPeace(s, 2);
     if (s.stage === 0) s.free.push('grill');
     if (s.stage === 2) s.free.push('feuer');
-    letters.push(CARDS.etappe(s.stage++));
+    letters.push(info({ id: 'etappe', stage: s.stage++ }));
   }
-  if (s.day % 4 === 0 && s.day < DAYS) lines.push('', `Zwischenstand ${MONTHS[monthOf(s.day)]}:`, ...checks(s).map(c => `${c.ok ? '✓' : '✗'} ${c.name}: ${c.value}`));
+  const report: Report = { day: s.day, month, sold, weather: w, frozen, dried, weeds, ripe, praise: blooms ? praise : 0, area, goalMet: s.best[month] >= GOALS[month], checks: s.day % 4 === 0 && s.day < DAYS ? checks(s) : null, tomorrow: s.weather[s.day] };
   s.hedge = s.hedge.map(h => (h ? h + 1 + (w === 'regen' && random(s) < 0.6 ? 1 : 0) : 0));
   if (s.day >= DAYS) {
     const ok = checks(s), missed = ok.filter(c => !c.ok).length;
@@ -451,34 +417,37 @@ export function endDay(s: State) {
     s.cards = letters;
     return;
   }
-  s.cards = [{ id: 'info', kind: 'bericht', from: dateName(s.day), title: 'Feierabend', text: `${lines.join('\n')}\n\nMorgen: ${WEATHER[s.weather[s.day]]}.`, choices: ['Nächster Tag'] }, ...letters];
+  s.cards = [info({ id: 'feierabend', report }), ...letters];
   s.day++;
-  if (s.day === 2) s.cards.push(CARDS.tag2());
-  if (s.day === 3) s.cards.push(CARDS.tag3());
-  if (s.day === 4) s.cards.push(CARDS.tag4());
-  if (s.day === 9) s.cards.push(CARDS.eisheilige());
-  if (typeof s.permit === 'number' && s.day >= s.permit) { s.permit = 'da'; s.cards.push(CARDS.genehmigt()); }
+  if (s.day === 2) s.cards.push(info({ id: 'tag2' }));
+  if (s.day === 3) s.cards.push(info({ id: 'tag3' }));
+  if (s.day === 4) s.cards.push(info({ id: 'tag4' }));
+  if (s.day === 9) s.cards.push(info({ id: 'eisheilige' }));
+  if (typeof s.permit === 'number' && s.day >= s.permit) { s.permit = 'da'; s.cards.push(info({ id: 'genehmigt' })); }
   Object.assign(s, { minute: START, can: canMax(s), suspicion: 0, distractedUntil: 0, noiseUntil: 0, chatted: false, party: null, guests: [], grilled: false, noiseCaught: false, inspections: 0, noisy: false, locked: true });
   if (has(s, 'computer')) for (const c of s.cells) if (c.plant) c.wet = true;
   s.player = { x: 12.5, y: 11.4, fx: 0, fy: -1, duck: false, moving: false };
   s.horst = { ...HOME, angle: -Math.PI / 2, moving: false };
 }
 
-export const dateName = (day: number) => `${((day - 1) % 4) + 1}. Woche im ${MONTHS[monthOf(day)]}`;
 export const goalsMet = (s: State) => s.best.filter((b, i) => b >= GOALS[i]).length;
-export function checks(s: State) {
+export interface Check { id: 'ziele' | 'hecke' | 'abmahnung' | 'frieden'; ok: boolean; value: number }
+/** Was am Abend über einen Spieltag zu berichten ist. */
+export interface Report { day: number; month: number; sold: number; weather: Weather; frozen: number; dried: number; weeds: number; ripe: number; praise: number; area: number; goalMet: boolean; checks: Check[] | null; tomorrow: Weather }
+export function checks(s: State): Check[] {
   return [
-    { name: `Monatsziele beim Gemüse, ${GOALS_NEEDED} von ${GOALS.length} sind Pflicht`, ok: goalsMet(s) >= GOALS_NEEDED || (!s.over && s.day < 28 && goalsMet(s) >= monthOf(s.day) + 1 - (GOALS.length - GOALS_NEEDED)), value: String(goalsMet(s)) },
-    { name: 'Hecke höchstens 1,25 m', ok: maxHedge(s) <= HEDGE_MAX, value: `${(maxHedge(s) / 100).toFixed(2).replace('.', ',')} m` },
-    { name: 'Höchstens eine Abmahnung', ok: s.warnings <= 1, value: String(s.warnings) },
-    { name: 'Vereinsfrieden mindestens 50', ok: s.peace >= 50, value: String(s.peace) },
+    { id: 'ziele', ok: goalsMet(s) >= GOALS_NEEDED || (!s.over && s.day < 28 && goalsMet(s) >= monthOf(s.day) + 1 - (GOALS.length - GOALS_NEEDED)), value: goalsMet(s) },
+    { id: 'hecke', ok: maxHedge(s) <= HEDGE_MAX, value: maxHedge(s) },
+    { id: 'abmahnung', ok: s.warnings <= 1, value: s.warnings },
+    { id: 'frieden', ok: s.peace >= 50, value: s.peace },
   ];
 }
 
 export function load(text: string | null): State | null {
   try {
     const s = JSON.parse(text ?? '') as State;
-    const ok = s?.v === 4 && Array.isArray(s.owned) && s.best?.length === 7 && s.cells?.length === BUILD.w * BUILD.h && Array.isArray(s.houses) && s.hedge?.length === HEDGE.w && s.weather?.length === DAYS
+    if ((s?.v as number) === 4) Object.assign(s, { v: 5, cards: [] }); // Version 4 speicherte Briefe als Text: Garten behalten, Briefe verwerfen
+    const ok = s?.v === 5 && Array.isArray(s.owned) && s.best?.length === 7 && s.cells?.length === BUILD.w * BUILD.h && Array.isArray(s.houses) && s.hedge?.length === HEDGE.w && s.weather?.length === DAYS
       && Array.isArray(s.cards) && !!s.player && !!s.horst && [s.day, s.minute, s.money, s.tempo, s.seed].every(Number.isFinite) && !s.over;
     return ok ? s : null;
   } catch { return null; }

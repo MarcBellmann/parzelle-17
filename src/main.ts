@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import './ui/style.css';
-import { PLANTS, TOOLS, type Tool } from './sim/data';
+import { PLANTS, type Tool } from './sim/data';
 import { choose, command, newGame, planAt, step, type Input, type State } from './sim/sim';
 import { COLS, ROWS } from './sim/world';
 import { T } from './game/art';
 import { Garten } from './game/scene';
 import { motor, setSound, soundOn, sounds, unlock } from './game/sound';
 import { clearSave, readSave, writeSave } from './storage';
-import { entries, hasMenu, type Entry, type Menu } from './ui/menu';
+import { TOOLS, entries, hasMenu, type Entry, type Menu } from './ui/menu';
+import { cardText } from './text/cards';
+import { ENDE, INFO } from './text/frame';
+import { PLAN_NOTES } from './text/hints';
 import { calendar, closeCard, drawHud, openCard, settings, verdict } from './ui/ui';
 
 const start = (tempo?: number) => newGame(Number(new URLSearchParams(location.search).get('seed')) || Date.now() % 2 ** 31, tempo);
@@ -16,7 +19,6 @@ let menu: Menu | null = null, planNote = '', reading = false;
 let paused = false, shown = '', savedDay = s.day, working = '';
 const keys = new Set<string>();
 
-const INFO = 'Laufen: Pfeiltasten oder WASD\nHandeln: E oder Leertaste halten\nWerkzeug: 1 bis 6\nGartenkalender: K\nBauen: B, Kacheln vormerken per Mausklick\nUntermenü öffnen: Taste noch einmal oder Q, dann Ziffer\nDucken: Umschalt halten, direkt hinter der Hecke\nNach Hause: am Gartentor handeln';
 const down = (...c: string[]) => c.some(k => keys.has(k));
 const input = (): Input => ({
   dx: Number(down('ArrowRight', 'KeyD')) - Number(down('ArrowLeft', 'KeyA')), dy: Number(down('ArrowDown', 'KeyS')) - Number(down('ArrowUp', 'KeyW')),
@@ -29,11 +31,6 @@ function show(id: string, o: Parameters<typeof openCard>[0], pick: (i: number) =
   shown = id; options = o.choices.length; answer = i => { if (o.off?.[i]) return; shown = ''; answer = null; closeCard(); pick(i); };
   openCard(o, i => answer?.(i));
 }
-const ENDE = {
-  vorstand: ['In den Vorstand gewählt', 'Keine Akte, gerade Hecke, alle mögen dich. Die Versammlung hat dich einstimmig zum Schriftführer gewählt. Du warst nicht anwesend. Die Amtszeit beträgt vier Jahre, faktisch lebenslang.'],
-  pacht: ['Pachtvertrag erteilt', 'Der Vorstand hat „keine durchgreifenden Bedenken“. Das ist das größte Lob, das hier je ausgesprochen wurde. Horst reicht dir die Hand und misst dabei deinen Zaun.'],
-  kuendigung: ['Kündigung', 'Die Parzelle ist binnen 14 Tagen besenrein zu übergeben. Ja, auch die Beete. Horst winkt zum Abschied und hat Tränen in den Augen.'],
-} as const;
 const openMenu = (t: Tool) => { menu = hasMenu(s, t) ? { tool: t, tab: PLANTS[s.seedKind].flower ? 'blumen' : 'gemuese' } : null; };
 const choosing = (e: Entry) => { command(s, e.command); menu = null; planNote = ''; };
 /** Erster Druck nimmt das Werkzeug, der zweite öffnet oder schließt sein Untermenü. Ein Mausklick macht beides. */
@@ -46,7 +43,7 @@ let last = { x: 0, y: 0 };
 function place(x: number, y: number, first: boolean) {
   if (shown || (!first && ((last.x === x && last.y === y) || s.build.startsWith('haus')))) return;
   const from = first ? { x, y } : last, n = Math.max(1, Math.abs(x - from.x), Math.abs(y - from.y));
-  for (let i = 1; i <= n; i++) planNote = planAt(s, Math.round(from.x + ((x - from.x) * i) / n), Math.round(from.y + ((y - from.y) * i) / n), s.build); // schnelle Züge lückenlos füllen
+  for (let i = 1; i <= n; i++) planNote = PLAN_NOTES[planAt(s, Math.round(from.x + ((x - from.x) * i) / n), Math.round(from.y + ((y - from.y) * i) / n), s.build)]; // schnelle Züge lückenlos füllen
   last = { x, y };
 }
 let cardNo = 0;
@@ -57,7 +54,7 @@ function dialogs() {
   else if (reading) show('kalender', { kind: 'kalender', from: 'Grün: im Freien. Blau: nur im Gewächshaus. Rot umrandet: diese Woche.', title: 'Gartenkalender', text: 'Klick auf eine Pflanze, um ihr Saatgut zu nehmen. Schließen mit K oder Esc.', choices: ['Schließen'], extra: calendar(s, p => { command(s, { do: 'saatgut', plant: p }); command(s, { do: 'werkzeug', tool: 'saat' }); menu = null; answer?.(0); }) }, () => { reading = false; });
   else if (s.cards.length) {
     const c = s.cards[0];
-    if (!shown) { sounds.brief(); show(`karte${cardNo++}`, c, i => choose(s, i)); }
+    if (!shown) { sounds.brief(); show(`karte${cardNo++}`, { ...cardText(c), off: c.off }, i => choose(s, i)); }
   } else if (s.over) show('ende', { kind: 'brief', from: 'KGV Abendfrieden 1923 e. V.', title: ENDE[s.over][0], text: ENDE[s.over][1], extra: verdict(s), choices: ['Noch einmal von vorn'] }, restart);
 }
 function restart() { menu = null; s = start(s.tempo); savedDay = 1; clearSave(); }
@@ -79,8 +76,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') { command(s, { do: 'werkzeug', tool: 'bauen' }); if (menu?.tool === 'bauen') menu = null; else openMenu('bauen'); return; }
   if (e.code === 'KeyQ') { if (menu?.tool === 'saat') menu.tab = menu.tab === 'blumen' ? 'gemuese' : 'blumen'; else if (menu) menu = null; else openMenu(s.tool); return; }
   if (e.code === 'KeyK') { reading = true; keys.clear(); return; }
-  if (menu && n) { const hit = entries(s, menu).find(x => x.key === n[1]); if (hit) { choosing(hit); return; } if (num !== TOOLS.findIndex(t => t.id === menu!.tool)) return; }
-  if (num >= 0 && num < TOOLS.length) { useTool(TOOLS[num].id, false); return; }
+  if (menu && n) { const hit = entries(s, menu).find(x => x.key === n[1]); if (hit) { choosing(hit); return; } if (num !== TOOLS.indexOf(menu.tool)) return; }
+  if (num >= 0 && num < TOOLS.length) { useTool(TOOLS[num], false); return; }
   if (['KeyE', 'Space'].includes(e.code)) menu = null;
   keys.add(e.code);
 });
