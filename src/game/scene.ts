@@ -1,8 +1,5 @@
 import Phaser from 'phaser';
-import { PLANTS, type Ground } from '../sim/data';
-import { CATCH, VIEW, action, castRay, hidden, horstBusy, houseSpot, target, type State } from '../sim/sim';
-import { TRAMPLED, shaded } from '../sim/garden';
-import { COLS, GATE_X, HEDGE, HEDGE_MAX, ROWS, cellPos, inBuild, tileAt } from '../sim/world';
+import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
 import { T, makeArt } from './art';
 
 const GROUND: Record<Ground, string> = { wild: 'wild0', gras: 'gras1', beet: 'beet', weg: 'platte', blumen: 'blumen', tonne: 'platte', kompost: 'gras0', grill: 'platte', feuer: 'platte', werkbank: 'platte' };
@@ -16,7 +13,7 @@ export class Garten extends Phaser.Scene {
   private guests: Phaser.GameObjects.Image[] = []; private flame!: Phaser.GameObjects.Image; private glow!: Phaser.GameObjects.Graphics;
   private view!: Phaser.GameObjects.Graphics; private marks!: Phaser.GameObjects.Graphics; private light!: Phaser.GameObjects.Rectangle;
   private alert!: Phaser.GameObjects.Text;
-  constructor(private getState: () => State, private tick: (dt: number) => void, private onPlan: (x: number, y: number, first: boolean) => void) { super('garten'); }
+  constructor(private getState: () => View, private tick: (dt: number) => void, private onPlan: (x: number, y: number, first: boolean) => void) { super('garten'); }
 
   create() {
     makeArt(this);
@@ -113,8 +110,8 @@ export class Garten extends Phaser.Scene {
     else this.light.setFillStyle(0x141c4a, Math.min(0.62, 0.22 + (0.4 * (m - 1170)) / 90));
   }
 
-  private drawHouses(s: State, plan: boolean) {
-    const g = this.glass.clear(), d = this.draft.clear().setAlpha(0.9), inside = (h: State['houses'][number]) => s.player.x > h.x - 0.4 && s.player.x < h.x + h.size + 0.4 && s.player.y > h.y - 0.4 && s.player.y < h.y + h.size + 0.9;
+  private drawHouses(s: View, plan: boolean) {
+    const g = this.glass.clear(), d = this.draft.clear().setAlpha(0.9), inside = (h: View['houses'][number]) => s.player.x > h.x - 0.4 && s.player.x < h.x + h.size + 0.4 && s.player.y > h.y - 0.4 && s.player.y < h.y + h.size + 0.9;
     for (const h of s.houses) {
       const x = h.x * T, y = h.y * T, w = h.size * T;
       if (!h.built) { d.fillStyle(0x9fc4ff, 0.25).fillRect(x, y, w, w).lineStyle(1, 0xffffff, 0.9).strokeRect(x + 0.5, y + 0.5, w - 1, w - 1); continue; }

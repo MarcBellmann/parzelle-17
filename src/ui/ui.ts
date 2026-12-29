@@ -1,8 +1,5 @@
-import { PLANTS, PLANT_IDS, type PlantId, type Tool } from '../sim/data';
-import { monthOf, timing } from '../sim/garden';
-import { GOALS, action, canMax, has, checks, cropArea, maxHedge, resting, shears, type State } from '../sim/sim';
+import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, canMax, checks, cropArea, has, maxHedge, monthOf, resting, shears, timing, type PlantId, type Tool, type View } from '../sim';
 import { icon } from '../game/art';
-import { HEDGE_MAX } from '../sim/world';
 import { actionText, hint, sowingAdvice } from '../text/hints';
 import { checkName, checkValue } from '../text/checks';
 import { BUILD_TEXT, MONTHS, PLANT_NAMES, WEATHER, dateName, meters } from '../text/names';
@@ -14,7 +11,7 @@ const once = new Map<string, string>();
 /** Baut einen Bereich nur neu, wenn sich sein Inhalt geändert hat. */
 const changed = (key: string, value: unknown) => { const v = JSON.stringify(value); if (once.get(key) === v) return false; once.set(key, v); return true; };
 
-export function drawHud(s: State, note: string, menu: Menu | null, on: { tool: (t: Tool) => void; pause: () => void; pick: (e: Entry) => void; tab: (t: Tab) => void; calendar: () => void }) {
+export function drawHud(s: View, note: string, menu: Menu | null, on: { tool: (t: Tool) => void; pause: () => void; pick: (e: Entry) => void; tab: (t: Tab) => void; calendar: () => void }) {
   const month = monthOf(s.day), clock = Math.floor(s.minute / 5) * 5, time = `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')} Uhr`;
   const items: [string, boolean][] = [[dateName(s.day), false], [resting(s) ? `${time} · Mittagsruhe` : time, resting(s)], [WEATHER[s.weather[s.day - 1]], false], [`${s.money} €`, false],
     [month < GOALS.length ? `Gemüse ${cropArea(s)} · Ziel im ${MONTHS[month]}: ${GOALS[month]}${Math.max(s.best[month], cropArea(s)) >= GOALS[month] ? ' ✓' : ''}` : `Gemüse ${cropArea(s)}`, false], [`Hecke ${meters(maxHedge(s))}`, maxHedge(s) > HEDGE_MAX], [`Frieden ${s.peace}`, s.peace < 50], [`Vermerke ${s.file}`, s.file > 0], ...(s.bouquets ? [[`Sträuße ${s.bouquets}`, false] as [string, boolean]] : [])];
@@ -59,7 +56,7 @@ export function openCard(o: { kind: string; from: string; title: string; text: s
 }
 export const closeCard = () => { $('schleier').hidden = true; };
 
-export function verdict(s: State) {
+export function verdict(s: View) {
   const t = el('table');
   for (const c of checks(s)) { const r = t.insertRow(); if (!c.ok) r.className = 'bad'; for (const x of [c.ok ? '✓' : '✗', checkName(c), checkValue(c)]) r.insertCell().textContent = x; }
   return t;
@@ -74,7 +71,7 @@ export function settings(tempo: number, sound: boolean, on: { tempo: (n: number)
 }
 
 /** Gartenkalender: zugleich Nachschlagewerk und Saatgutauswahl. */
-export function calendar(s: State, pick: (p: PlantId) => void) {
+export function calendar(s: View, pick: (p: PlantId) => void) {
   const t = el('table', '', 'kalender'), head = t.createTHead().insertRow();
   for (const x of ['Pflanze', ...MONTHS.map(m => m.slice(0, 3)), 'Reif nach', 'Verträgt sich']) head.append(el('th', x));
   const body = t.createTBody(), names = (l: PlantId[]) => l.map(p => PLANT_NAMES[p]).join(', ');

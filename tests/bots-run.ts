@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { BOTS, play } from '../src/sim/bots';
-import { goalsMet } from '../src/sim/sim';
+import { goalsMet } from '../src/sim';
 const N = 20;
 const LIMITS: Record<string, [number, number]> = { 'sorgfältig': [0.85, 1], 'gemütlich': [0.7, 1], 'Faulpelz': [0, 0.05], 'nur Tomaten': [0, 0.05] };
 export const seasons = (names: string[]) => test.each(names)('Saison: %s', name => {

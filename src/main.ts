@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import './ui/style.css';
-import { PLANTS, type Tool } from './sim/data';
-import { choose, command, newGame, planAt, step, type Input, type State } from './sim/sim';
-import { COLS, ROWS } from './sim/world';
+import { COLS, PLANTS, ROWS, choose, command, newGame, planAt, step, type Input, type State, type Tool } from './sim';
 import { T } from './game/art';
 import { Garten } from './game/scene';
 import { motor, setSound, soundOn, sounds, unlock } from './game/sound';

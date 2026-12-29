@@ -1,7 +1,12 @@
 import { workbenchCard } from './cards';
 import { PLANTS, UPGRADES, type PlantId, type Tool, type UpgradeId } from './data';
 import { cellAt, timing } from './garden';
-import { CAN, DAYS, IDLE, choose, cropArea, endDay, newGame, seedCost, step, target, type Cell, type Input, type State } from './sim';
+import { target } from './actions';
+import { choose } from './choose';
+import { endDay } from './day';
+import { cropArea, seedCost } from './queries';
+import { CAN, DAYS, newGame, type Cell, type State } from './state';
+import { IDLE, step, type Input } from './step';
 import { HEDGE, cellPos } from './world';
 
 export interface Bot { until: number; garden: boolean; plants: PlantId[]; hedge: 'hand' | 'motor-mittags' | null; anytime?: boolean; buys?: UpgradeId[] }

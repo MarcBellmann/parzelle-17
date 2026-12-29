@@ -1,14 +1,19 @@
 import { PLANTS, type PlantId } from './data';
 import { BUILD, HEDGE, HEDGE_MAX, cellIndex, cellPos, inBuild } from './world';
-import type { Cell, State } from './sim';
+import type { Cell, House, State, View } from './state';
+type CellView = View['cells'][number];
 
 export const TRAMPLED = 4; // Sekunden auf dem Beet, ab denen der Boden fest ist
-export const cellAt = (s: State, x: number, y: number): Cell | null => (inBuild(x, y) ? s.cells[cellIndex(x, y)] : null);
-export const houseAt = (s: State, x: number, y: number, built = true) => s.houses.find(h => (!built || h.built) && x >= h.x && x < h.x + h.size && y >= h.y && y < h.y + h.size);
+export function cellAt(s: State, x: number, y: number): Cell | null;
+export function cellAt(s: View, x: number, y: number): CellView | null;
+export function cellAt(s: View, x: number, y: number) { return inBuild(x, y) ? s.cells[cellIndex(x, y)] : null; }
+export function houseAt(s: State, x: number, y: number, built?: boolean): House | undefined;
+export function houseAt(s: View, x: number, y: number, built?: boolean): View['houses'][number] | undefined;
+export function houseAt(s: View, x: number, y: number, built = true) { return s.houses.find(h => (!built || h.built) && x >= h.x && x < h.x + h.size && y >= h.y && y < h.y + h.size); }
 export const monthOf = (day: number) => Math.min(7, Math.floor((day - 1) / 4));
 
 /** Schatten: Vorderhecke (Süden) je nach Höhe eine oder zwei Reihen, Seitenhecken und die Ostwand der Laube je eine Spalte. */
-export function shaded(s: State, x: number, y: number) {
+export function shaded(s: View, x: number, y: number) {
   if (x === BUILD.x || x === BUILD.x + BUILD.w - 1 || y === HEDGE.y - 1) return true;
   if (x === 10 && y <= 3) return true;
   return y === HEDGE.y - 2 && s.hedge[x - HEDGE.x] > HEDGE_MAX;
@@ -19,14 +24,14 @@ export function timing(p: PlantId, day: number, house: boolean): 'gut' | 'früh'
   if (w.some(([a, b]) => day >= a && day <= b)) return 'gut';
   return w.some(([a]) => day < a) ? 'früh' : 'spät';
 }
-function near(s: State, x: number, y: number, r: number, f: (c: Cell) => boolean) {
+function near(s: View, x: number, y: number, r: number, f: (c: CellView) => boolean) {
   for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) { const c = (xx !== x || yy !== y) && cellAt(s, xx, yy); if (c && f(c)) return true; }
   return false;
 }
-export const blooming = (c: Cell) => !!c.plant && !!PLANTS[c.plant].flower && c.age >= PLANTS[c.plant].ripe;
+export const blooming = (c: CellView) => !!c.plant && !!PLANTS[c.plant].flower && c.age >= PLANTS[c.plant].ripe;
 export interface Factor { id: 'zeit' | 'schatten' | 'fest' | 'schlechterNachbar' | 'guterNachbar' | 'familie' | 'kompost' | 'bienen' | 'gepflegt' | 'gewaechshaus'; grow: number; yield: number }
 /** Alle Einflüsse auf eine (gedachte) Pflanze an diesem Ort. Die Anzeige nutzt dieselbe Liste wie die Regeln. */
-export function factors(s: State, x: number, y: number, id: PlantId): Factor[] {
+export function factors(s: View, x: number, y: number, id: PlantId): Factor[] {
   const c = cellAt(s, x, y)!, p = PLANTS[id], house = !!houseAt(s, x, y), out: Factor[] = [];
   const add = (on: boolean, id: Factor['id'], grow: number, yld: number) => { if (on) out.push({ id, grow, yield: yld }); };
   const when = c.plant ? (c.badTime ? 'spät' : 'gut') : timing(id, s.day, house);
@@ -43,7 +48,7 @@ export function factors(s: State, x: number, y: number, id: PlantId): Factor[] {
   return out;
 }
 export const growth = (f: Factor[]) => f.reduce((a, b) => a * b.grow, 1);
-export const harvestValue = (s: State, x: number, y: number, id: PlantId) => Math.max(1, Math.round(factors(s, x, y, id).reduce((a, b) => a * b.yield, PLANTS[id].price)));
+export const harvestValue = (s: View, x: number, y: number, id: PlantId) => Math.max(1, Math.round(factors(s, x, y, id).reduce((a, b) => a * b.yield, PLANTS[id].price)));
 
 /** Eine Nacht im Garten. */
 export function night(s: State, weather: string, random: () => number) {

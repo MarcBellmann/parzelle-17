@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { PlantId } from '../sim/data';
+import type { PlantId } from '../sim';
 /** Alle Bilder entstehen hier aus Rechtecken: [Farbe, x, y, Breite, Höhe]. */
 type R = [string, number, number, number, number];
 export const T = 16;

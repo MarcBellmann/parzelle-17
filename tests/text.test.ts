@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { fireCard, grillCard, horstCard, info, workbenchCard, type Card } from '../src/sim/cards';
-import { BUILDS, PLANT_IDS, UPGRADES } from '../src/sim/data';
-import { checks, newGame } from '../src/sim/sim';
+import { BUILDS, PLANT_IDS, UPGRADES, checks, newGame } from '../src/sim';
 import { cardText } from '../src/text/cards';
 import { BUILD_TEXT, PLANT_NAMES, UPGRADE_TEXT, dateName, meters } from '../src/text/names';
 

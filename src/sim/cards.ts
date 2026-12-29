@@ -1,5 +1,5 @@
 import { UPGRADES, type UpgradeId, type Weather } from './data';
-import type { Report } from './sim';
+import type { Report } from './state';
 
 /** Eine Karte unterbricht das Spiel und verlangt eine Antwort. Sie enthält nur Daten, den Wortlaut kennt src/text. */
 export type Offence = { type: 'hecke'; over: number } | { type: 'laerm' } | { type: 'feuer' };

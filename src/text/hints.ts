@@ -1,7 +1,4 @@
-import { BUILDS, PLANTS } from '../sim/data';
-import { cellAt, factors, houseAt, shaded, timing, type Factor } from '../sim/garden';
-import { DAYS, FIRE_COST, FIRE_FROM, buildCost, fixed, has, resting, seedCost, target, type PlanNote, type State, type What } from '../sim/sim';
-import { tileAt } from '../sim/world';
+import { BUILDS, DAYS, FIRE_COST, FIRE_FROM, PLANTS, buildCost, cellAt, factors, fixed, has, houseAt, resting, seedCost, shaded, target, tileAt, timing, type Factor, type PlanNote, type View, type What } from '../sim';
 import { BUILD_TEXT, PLANT_NAMES } from './names';
 
 const FACTORS: Record<Factor['id'], string> = { zeit: 'falsche Zeit', schatten: 'zu schattig', fest: 'Boden festgetreten', schlechterNachbar: 'schlechter Nachbar', guterNachbar: 'guter Nachbar', familie: 'gleiche Familie wie zuvor', kompost: 'Kompost', bienen: 'Bienen', gepflegt: 'gut gepflegt', gewaechshaus: 'Gewächshaus' };
@@ -37,7 +34,7 @@ export function actionText(w: What): string {
 const price = (cost: number) => (cost ? ` (${cost} €)` : '');
 
 /** Hinweis, wenn die Handlungstaste gerade nichts tut. */
-export function hint(s: State): string {
+export function hint(s: View): string {
   const { x, y } = target(s), t = tileAt(x, y);
   if (s.tool === 'bauen') {
     const b = BUILDS.find(b => b.id === s.build)!, { name, info } = BUILD_TEXT[b.id], c = cellAt(s, x, y);
@@ -62,7 +59,7 @@ export function hint(s: State): string {
   return c.ground === 'beet' && s.tool !== 'saat' ? 'Leeres Beet. Saatgut (3) wählen.' + shade : '';
 }
 /** Vorschau vor dem Säen: Was spricht hier und heute für oder gegen diese Pflanze? */
-export function sowingAdvice(s: State): string {
+export function sowingAdvice(s: View): string {
   const { x, y } = target(s), c = cellAt(s, x, y), p = PLANTS[s.seedKind], when = timing(s.seedKind, s.day, !!houseAt(s, x, y));
   if (s.tool !== 'saat' || !c || c.ground !== 'beet' || c.plant) return '';
   const notes = factors(s, x, y, s.seedKind).filter(f => f.id !== 'zeit').map(factorText);

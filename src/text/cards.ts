@@ -1,6 +1,4 @@
-import { UPGRADES } from '../sim/data';
-import type { Act, Card, Offence } from '../sim/cards';
-import { GOALS, type Report } from '../sim/sim';
+import { GOALS, UPGRADES, type Report, type Act, type Card, type Offence } from '../sim';
 import { checkName, checkValue } from './checks';
 import { MONTHS, UPGRADE_TEXT, WEATHER, dateName, meters } from './names';
 

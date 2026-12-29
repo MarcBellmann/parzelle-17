@@ -1,5 +1,4 @@
-import type { BuildId, PlantId, UpgradeId, Weather } from '../sim/data';
-import { monthOf } from '../sim/garden';
+import { monthOf, type BuildId, type PlantId, type UpgradeId, type Weather } from '../sim';
 
 export const PLANT_NAMES: Record<PlantId, string> = {
   radieschen: 'Radieschen',

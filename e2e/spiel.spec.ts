@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { State } from '../src/sim/sim';
+import type { State } from '../src/sim';
 const state = (p: Page) => p.evaluate(() => structuredClone((window as unknown as { spiel: () => State }).spiel()));
 const patch = (p: Page, code: string) => p.evaluate(c => { new Function('s', c)((window as unknown as { spiel: () => State }).spiel()); }, code);
 let errors: string[];

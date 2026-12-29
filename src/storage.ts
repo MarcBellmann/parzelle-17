@@ -1,4 +1,4 @@
-import { load, type State } from './sim/sim';
+import { load, type State } from './sim';
 const KEY = 'p17-spielstand';
 /** Spielstand im Browser. Ohne Speicher bleibt das Spiel spielbar. */
 export const readSave = (): State | null => { try { return load(localStorage.getItem(KEY)); } catch { return null; } };

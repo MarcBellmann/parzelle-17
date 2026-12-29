@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
+import { GOALS, PLANTS, PLANT_IDS, action, castRay, checks, choose, command, cropArea, factors, goalsMet, hidden, load, maxHedge, newGame, planAt, seedCost, shaded, step, target, timing, type PlantId, type State, type UpgradeId } from '../src/sim';
 import { fireCard, grillCard, horstCard, workbenchCard } from '../src/sim/cards';
-import { PLANTS, PLANT_IDS, type PlantId, type UpgradeId } from '../src/sim/data';
-import { factors, shaded, timing } from '../src/sim/garden';
-import { CAN, action, castRay, checks, choose, cropArea, endDay, hidden, IDLE, load, maxHedge, newGame, planAt, seedCost, sees, command, goalsMet, GOALS, step, target, type State } from '../src/sim/sim';
+import { endDay } from '../src/sim/day';
+import { sees } from '../src/sim/sight';
+import { CAN } from '../src/sim/state';
+import { IDLE } from '../src/sim/step';
 import { cellIndex } from '../src/sim/world';
 
 const fresh = (day = 1) => { const s = newGame(5); s.day = day; s.cards = []; return s; };
