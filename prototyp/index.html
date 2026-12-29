@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parzelle 17 (Prototyp)</title>
+<style>
+:root{--ink:#22301f;--muted:#586352;--ground:#dfe6d3;--panel:#f3f5ea;--line:#aab89c;--hedge:#3c6137;--red:#a5321f;--soil:#7b5638;--wild:#8fab62}
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 "Trebuchet MS",Ubuntu,sans-serif}
+main{max-width:1040px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}h1{font-size:1.5rem;margin:0}header span{color:var(--muted)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 0;border-block:1px solid var(--line);margin-bottom:16px;font-variant-numeric:tabular-nums}.bad{color:var(--red);font-weight:bold}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+#garden{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;border:14px solid var(--hedge);border-radius:6px;background:#b9cc98;padding:4px}
+.cell{aspect-ratio:1;border:0;border-radius:3px;font-size:clamp(1rem,4vw,2rem);position:relative;padding:0;background:var(--wild);cursor:pointer;line-height:1}
+.beet{background:repeating-linear-gradient(0deg,var(--soil) 0 9px,#6a4930 9px 12px)}.laube{background:#b98352;cursor:default}.kompost{background:#5b4a2f;cursor:default}
+.cell small{position:absolute;right:2px;bottom:2px;font-size:.8rem}.ripe{outline:3px solid #ffd84a;outline-offset:-3px}.weak{filter:saturate(.35)}
+button{font:inherit;color:inherit}button:focus-visible{outline:3px solid #1d4fa0;outline-offset:2px}
+.tools{display:grid;gap:6px}.tools h2{font-size:1rem;margin:10px 0 0}.tools h2:first-child{margin-top:0}
+.tool{display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;cursor:pointer}.tool:hover{border-color:var(--ink)}.tool[aria-pressed=true]{background:var(--ink);color:#fff}.tool span:last-child{white-space:nowrap}
+.end{background:var(--hedge);color:#fff;border:0;border-radius:4px;padding:12px;margin-top:8px;cursor:pointer;font-weight:bold}
+#msg{min-height:3em;margin:10px 0 0;color:var(--muted)}
+dialog{border:0;border-radius:3px;padding:26px;width:min(540px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:var(--ink);background:var(--panel)}dialog::backdrop{background:#1b2618b0}
+dialog.brief{background:#fbfaf3;font-family:"Courier New",monospace}dialog h2{margin:2px 0 14px;font-size:1.3rem}.from{color:var(--muted);font-size:.9rem}.text{white-space:pre-line;margin:0 0 20px}
+.choices{display:grid;gap:8px}.choices button{padding:10px 12px;text-align:left;background:transparent;border:1px solid var(--ink);border-radius:3px;cursor:pointer}.choices button:hover:enabled{background:var(--ink);color:#fff}.choices button:disabled{opacity:.45}
+table{width:100%;border-collapse:collapse;margin-bottom:18px}td{padding:6px 4px;border-top:1px solid var(--line)}
+</style></head><body><main>
+<header><h1>Parzelle 17</h1><span>KGV Abendfrieden 1923 e. V. · Wegwerf-Prototyp</span></header>
+<div class="stats" id="stats"></div>
+<div class="cols"><section><div id="garden"></div><p id="msg" role="status"></p></section><aside class="tools" id="tools"></aside></div>
+</main><dialog id="card"></dialog>
+<script src="game.js"></script>
+<script>
+const G=Game,$=id=>document.getElementById(id);let s,tool='roden',msg;
+const HINT={roden:'Klick auf ein verwildertes Feld, um es zu roden.',jaeten:'Klick auf ein Beet mit 🌿, um es zu jäten.',ernten:'Klick auf ein gelb umrandetes Beet, um zu ernten.'};
+for(const k in G.PLANTS)HINT[k]=G.PLANTS[k].info+' Klick auf ein leeres Beet.';
+function start(){s=G.newGame(Date.now()&0x7fffffff);tool='roden';msg=HINT.roden;render()}
+function run(a,i){const e=G.act(s,a,i);msg=e||({giessen:'Alles gegossen.',hecke:'Hecke auf 1,20 m gestutzt. Mit Wasserwaage.',sonntag:'Drei Stunden gewonnen. In der Mittagsruhe.',ernten:'Geerntet und am Zaun verkauft.'}[a]||HINT[a]||'');render()}
+function cell(c,i){const b=document.createElement('button');const p=c.plant&&G.PLANTS[c.plant],ripe=p&&c.age>=p.weeks;
+ b.className='cell '+c.t+(ripe?' ripe':'')+(p&&c.hp<2?' weak':'');let label;
+ if(c.t==='laube'){b.textContent=['🏠','','🪑',s.dwarfs>1?'🧙🧙':'🧙'][(i%6)+(i>5?2:0)];label='Laube'}
+ else if(c.t==='kompost'){b.textContent='🪱';label='Kompost'}
+ else if(c.t==='wild'){b.textContent=i%3?'🌾':'🌼';label='Verwildert'}
+ else{b.textContent=p?(ripe?p.ripe:p.icon):'';label=p?p.name+(ripe?', reif':`, Woche ${c.age} von ${p.weeks}`)+(c.weed?', Unkraut':'')+(c.hp<2?', geschwächt':''):c.used?'Abgeerntet, zählt als Gemüsefläche':'Leeres Beet'}
+ if(c.weed)b.insertAdjacentHTML('beforeend','<small>🌿</small>');
+ b.title=label;b.setAttribute('aria-label',`Feld ${i+1}: ${label}`);b.onclick=()=>run(tool,i);return b}
+function btn(name,cost,on,pressed){const b=document.createElement('button');b.className='tool';b.innerHTML=`<span>${name}</span><span>${cost}</span>`;if(pressed!==undefined)b.setAttribute('aria-pressed',pressed);b.onclick=on;return b}
+function render(){
+ const w=G.WEATHER[s.truth?s.weather[s.week]:s.forecast]||{},st=(t,bad)=>`<span class="${bad?'bad':''}">${t}</span>`;
+ $('stats').innerHTML=st(`Woche <b>${Math.min(s.week+1,4)}</b>/4`)+st(`⏱ <b>${s.hours}</b> Std.`,!s.hours)+st(`<b>${s.money}</b> €`)+st(`Gemüse <b>${G.area(s)}</b>/${G.NEED}`)+st(`Hecke <b>${(s.hedge/100).toFixed(2).replace('.',',')}</b> m`,s.hedge>G.HEDGE_MAX)+st(`Frieden <b>${s.peace}</b>`,s.peace<50)+st(`Akte <b>${s.file}</b>`,s.file>2)+(s.over?'':st(`${s.truth?'Horsts Knie':'Vorhersage'}: ${w.icon} ${w.name}`));
+ $('garden').replaceChildren(...s.cells.map(cell));$('msg').textContent=msg;
+ const t=$('tools'),h=x=>{const e=document.createElement('h2');e.textContent=x;return e},sel=k=>()=>{tool=k;msg=HINT[k];render()};
+ const end=document.createElement('button');end.className='end';end.textContent='Woche beenden';end.onclick=()=>{G.endWeek(s);msg=HINT[tool];render()};
+ t.replaceChildren(h('Werkzeug wählen, dann Feld anklicken'),btn('Roden','1 Std.',sel('roden'),tool==='roden'),...Object.entries(G.PLANTS).map(([k,p])=>btn(p.name+' setzen',`1 Std., ${p.cost} €`,sel(k),tool===k)),btn('Jäten','1 Std.',sel('jaeten'),tool==='jaeten'),btn('Ernten','0 Std.',sel('ernten'),tool==='ernten'),
+  h('Sofort erledigen'),btn('Alles gießen','1 Std.',()=>run('giessen')),btn('Hecke schneiden','2 Std.',()=>run('hecke')),btn('Plausch mit Horst','1 Std.',()=>run('horst')),btn('Sonntags durcharbeiten','+3 Std., riskant',()=>run('sonntag')),end);
+ card()}
+function card(){const d=$('card'),c=s.queue[0];if(!c&&!s.over){if(d.open)d.close();return}
+ d.replaceChildren();const add=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;e.textContent=txt;d.append(e);return e};
+ const from=c?c.from:'Schlussbegehung',[title,text]=c?[c.title,c.text]:G.ENDINGS[s.over];d.className=c?c.kind:'brief';
+ add('div','from',from);add('h2','',title);add('p','text',text);
+ if(!c){const t=add('table','','');G.checks(s).forEach(([n,ok,v])=>{const r=t.insertRow();[ok?'✓':'✗',n,v].forEach(x=>r.insertCell().textContent=x);if(!ok)r.className='bad'})}
+ const box=add('div','choices','');(c?c.choices:[['Noch eine Probezeit']]).forEach((o,i)=>{const b=document.createElement('button');b.textContent=o[0];b.disabled=!!(c&&o[2]&&!o[2](s));b.onclick=()=>{if(c){G.choose(s,i);render()}else start()};box.append(b)});
+ if(!d.open)d.showModal();d.scrollTop=0;box.querySelector('button:enabled').focus()}
+$('card').addEventListener('cancel',e=>e.preventDefault());start();
+</script></body></html>

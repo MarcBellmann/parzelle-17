@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+
+# Erzeugte 3D- und Phaser-Skizzen (2 MB), nur zum einmaligen Vergleichen
+prototyp/vergleich/
