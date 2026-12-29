@@ -1,0 +1,26 @@
+{
+  "name": "parzelle-17",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite --open",
+    "build": "vite build",
+    "typen": "tsc --noEmit",
+    "test": "vitest run",
+    "bots": "vitest run tests/bots --disable-console-intercept",
+    "e2e": "playwright test",
+    "pruefen": "npm run typen && npm test && npm run e2e"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
