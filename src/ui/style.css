@@ -1,0 +1,65 @@
+:root { --ink: #22301f; --muted: #586352; --ground: #24331f; --panel: #f3f5ea; --line: #aab89c; --hedge: #3c6137; --red: #a5321f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.45 "Trebuchet MS", Ubuntu, sans-serif; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 3px solid #ffe37a; outline-offset: 2px; }
+#app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 8px 16px; background: var(--panel); font-variant-numeric: tabular-nums; }
+#status .bad { color: var(--red); font-weight: bold; }
+#status button { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 4px 12px; cursor: pointer; }
+#buehne { position: relative; min-height: 0; }
+#spiel { position: absolute; inset: 0; }
+#spiel canvas { image-rendering: pixelated; }
+#unten { position: absolute; inset: auto 0 8px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+#unten > * { pointer-events: auto; }
+#hinweis { margin: 0; padding: 5px 14px; background: #22301fe0; color: #fff; border-radius: 4px; max-width: 92%; text-align: center; }
+#hinweis:empty { display: none; }
+#werkzeuge { display: flex; justify-content: center; gap: 4px; padding: 6px 12px 8px; background: var(--panel); }
+#werkzeuge .luecke { width: 1px; margin: 6px 10px; background: var(--line); }
+.taste { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: 104px; padding: 7px 4px 5px; background: transparent; border: 0; border-radius: 6px; cursor: pointer; font-size: .85rem; line-height: 1.2; }
+.taste img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.taste:hover { background: #dfe6d3; }
+.taste[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.taste kbd { position: absolute; left: 7px; top: 5px; font: bold .78rem/1 "Trebuchet MS", Ubuntu, sans-serif; opacity: .7; }
+.taste .mehr { position: absolute; right: 8px; top: 9px; width: 0; height: 0; border: 5px solid transparent; border-top: 0; border-bottom-color: currentColor; opacity: .55; }
+.taste[aria-expanded="true"] .mehr { transform: rotate(180deg); opacity: 1; }
+#untermenue { background: var(--panel); border-radius: 8px; padding: 10px 14px; max-width: 96%; box-shadow: 0 6px 24px #0006; }
+#untermenue[hidden] { display: none; }
+#untermenue .reiter { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+#untermenue .reiter button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 3px 10px; cursor: pointer; }
+#untermenue .reiter button[aria-selected="true"] { border-color: var(--hedge); font-weight: bold; }
+#untermenue .reiter span { margin-left: auto; color: var(--muted); font-size: .85rem; padding-left: 20px; }
+#untermenue .gruppen { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+#untermenue h3 { margin: 0 0 2px 6px; font-size: .85rem; color: var(--muted); font-weight: normal; }
+#untermenue .reihe { display: flex; flex-wrap: wrap; gap: 2px; }
+#untermenue .taste { width: 92px; }
+#untermenue .taste.fern img { filter: saturate(.3); opacity: .55; }
+#untermenue .taste.fern { color: var(--muted); }
+#untermenue .taste small { opacity: .8; }
+#untermenue .info { margin: 6px 6px 0; color: var(--muted); font-size: .9rem; min-height: 1.45em; }
+@media (max-width: 900px) { .taste { width: auto; min-width: 58px; } #werkzeuge { flex-wrap: wrap; } }
+@media (max-height: 640px) { #werkzeuge .taste span { display: none; } }
+#schleier { position: fixed; inset: 0; background: #1b2618a8; display: grid; place-items: center; padding: 12px; }
+#schleier[hidden] { display: none; }
+#karte { width: min(560px, 100%); max-height: 100%; overflow: auto; background: var(--panel); padding: 26px; border-radius: 3px; outline: none; }
+#karte.brief { background: #fbfaf3; font-family: "Courier New", monospace; }
+#karte .von { color: var(--muted); font-size: .9rem; }
+#karte h2 { margin: 2px 0 14px; font-size: 1.3rem; }
+#karte .text { white-space: pre-line; margin: 0 0 20px; }
+#karte table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+#karte td { padding: 6px 4px; border-top: 1px solid var(--line); }
+#karte .bad { color: var(--red); font-weight: bold; }
+.wahl { display: grid; gap: 8px; }
+.wahl button { text-align: left; background: transparent; border: 1px solid var(--ink); border-radius: 3px; padding: 10px 12px; cursor: pointer; }
+.wahl button:disabled { opacity: .45; cursor: default; }
+.wahl button:hover:enabled { background: var(--ink); color: #fff; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0 0 12px; padding: 10px 0; } legend { font-weight: bold; padding: 0 8px 0 0; } fieldset label { display: block; padding: 3px 0; }
+#karte.kalender { width: min(1180px, 100%); }
+.rollen { overflow-x: auto; margin-bottom: 16px; }
+#karte table.kalender { font-size: .88rem; margin: 0; }
+.kalender th { text-align: left; padding: 4px; }
+#karte .kalender td { padding: 4px; vertical-align: top; }
+.kalender td button { display: block; background: none; border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; cursor: pointer; font-weight: bold; }
+.kalender td button:hover { border-color: var(--ink); } .kalender td button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.kalender .jetzt { color: #2c6a2a; font-weight: bold; } .schlecht { color: var(--red); }
+.wochen { display: grid; grid-template-columns: repeat(4, 11px); gap: 1px; padding-top: 5px; } .wochen i { height: 16px; background: #dfe4d2; } .wochen .frei { background: #4f8f45; } .wochen .haus { background: #6aa7c9; } .wochen .heute { outline: 2px solid var(--red); }
