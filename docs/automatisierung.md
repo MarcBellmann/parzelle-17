@@ -15,7 +15,7 @@ Nach jedem Push führt GitHub dieselben Prüfungen aus (`.github/workflows/pruef
 
 ## Was man davon übertragen kann
 
-1. **Regeln von der Darstellung trennen.** `src/sim` kennt keine Grafik. Nur deshalb kann ein Bot einen Tag in Sekundenbruchteilen spielen.
+1. **Regeln von der Darstellung trennen.** `src/sim` kennt keine Grafik. Nur deshalb kann ein Bot einen Tag in Sekundenbruchteilen spielen. Mehr dazu in [aufbau.md](aufbau.md).
 2. **Zufall wiederholbar machen.** Gleicher Startwert, gleiche Partie. Mit `?seed=5` in der Adresse lässt sich eine Partie erneut starten.
 3. **Ziele als Zahlen festhalten.** „Gemütliches Spielen darf nicht bestraft werden“ heißt hier: Der gemütliche Bot besteht mindestens 70 %.
 4. **Fehler in Tests verwandeln.** Die Bots bestanden ohne Hecke, weil sie vor der Kontrolle heimfuhren. Dafür gibt es jetzt einen Test.
