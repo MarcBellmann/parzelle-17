@@ -4,9 +4,9 @@ import { endDay } from './day';
 import { TRAMPLED, cellAt } from './garden';
 import { moveHorst, warn } from './horst';
 import { moveParty } from './party';
-import { closing, has, resting } from './queries';
+import { catchTime, closing, has, resting } from './queries';
 import { seesPlayer } from './sight';
-import { CATCH, END, START, clamp, type State } from './state';
+import { END, START, clamp, type State } from './state';
 
 export interface Input { dx: number; dy: number; work: boolean; use: boolean; duck: boolean }
 export const IDLE: Input = { dx: 0, dy: 0, work: false, use: false, duck: false };
@@ -45,7 +45,7 @@ export function step(s: State, rawDt: number, input: Input) {
   moveParty(s, dt);
   moveHorst(s, dt);
   s.suspicion = offence && seesPlayer(s) ? s.suspicion + dt : Math.max(0, s.suspicion - dt);
-  if (s.suspicion >= CATCH) {
+  if (s.suspicion >= catchTime(s)) {
     s.suspicion = 0; s.noiseCaught = true; s.noiseUntil = 0;
     warn(s, { type: 'laerm' });
   }

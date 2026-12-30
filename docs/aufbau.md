@@ -30,6 +30,8 @@ Drei Regeln halten die Teile getrennt:
 | Tasten und Favoriten ändern | `src/ui/choice.ts` |
 | Tore und Beete der Nachbarn, Tagesrunde von Frau Yıldız | `src/sim/world.ts`, `src/sim/yildiz.ts` |
 | Pflanzen, Figuren oder Lauben anders zeichnen | `src/game/figures.ts` |
+| Stufen und Preise im Werkzeugbaum | `src/sim/data.ts` (`TREE`), Anzeige in `src/ui/tree.ts` |
+| Preise und Reifezeiten der Pflanzen | `src/sim/data.ts` (`PLANTS`), bewacht von `tests/balance.test.ts` |
 | das Gewächshaus anders zeichnen | `src/game/greenhouse.ts` |
 | Geräte, Möbel oder Menüsymbole anders zeichnen | `src/game/art.ts` |
 | Rasen, Beete oder Wege anders zeichnen | `src/game/ground.ts` |

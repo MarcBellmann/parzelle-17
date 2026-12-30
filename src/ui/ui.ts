@@ -1,4 +1,4 @@
-import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, interaction, checks, cropArea, maxHedge, monthOf, resting, timing, type PlantId, type View } from '../sim';
+import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, interaction, checks, cropArea, maxHedge, monthOf, resting, timing, weeklyProfit, type PlantId, type View } from '../sim';
 import { icon } from '../game/art';
 import { actionText, hint, sowingAdvice } from '../text/hints';
 import { checkName, checkValue } from '../text/checks';
@@ -54,10 +54,10 @@ export function drawHud(s: View, note: string, menu: Menu | null, inHand: Choice
   if (changed('hinweis', text)) $('hinweis').textContent = text;
 }
 
-export function openCard(o: { kind: string; from: string; title: string; text: string; choices: string[]; off?: boolean[]; extra?: HTMLElement }, pick: (i: number) => void) {
+export function openCard(o: { kind: string; from: string; title: string; text: string; choices: string[]; off?: boolean[]; extra?: HTMLElement; onlyLast?: boolean }, pick: (i: number) => void) {
   const k = $('karte'), box = el('div', '', 'wahl'), h = el('h2', o.title);
   h.id = 'karte-titel'; k.className = o.kind;
-  o.choices.forEach((c, i) => { const b = el('button', o.choices.length > 1 ? `${i + 1}. ${c}` : c); b.disabled = !!o.off?.[i]; b.onclick = () => pick(i); box.append(b); });
+  o.choices.forEach((c, i) => { if (o.onlyLast && i < o.choices.length - 1) return; const b = el('button', o.choices.length > 1 ? `${i + 1}. ${c}` : c); b.disabled = !!o.off?.[i]; b.onclick = () => pick(i); box.append(b); });
   k.replaceChildren(el('div', o.from, 'von'), h, el('p', o.text, 'text'), ...(o.extra ? [o.extra] : []), box);
   $('schleier').hidden = false; k.scrollTop = 0; k.focus();
 }
@@ -80,7 +80,7 @@ export function settings(tempo: number, sound: boolean, on: { tempo: (n: number)
 /** Gartenkalender: zugleich Nachschlagewerk und Saatgutauswahl. */
 export function calendar(s: View, pick: (p: PlantId) => void) {
   const t = el('table', '', 'kalender'), head = t.createTHead().insertRow();
-  for (const x of ['Pflanze', ...MONTHS.map(m => m.slice(0, 3)), 'Reif nach', 'Verträgt sich']) head.append(el('th', x));
+  for (const x of ['Pflanze', ...MONTHS.map(m => m.slice(0, 3)), 'Reif nach', 'Gewinn je Woche', 'Verträgt sich']) head.append(el('th', x));
   const body = t.createTBody(), names = (l: PlantId[]) => l.map(p => PLANT_NAMES[p]).join(', ');
   for (const id of PLANT_IDS) {
     const p = PLANTS[id], r = body.insertRow(), b = el('button', PLANT_NAMES[id]), now = timing(id, s.day, false), house = timing(id, s.day, true);
@@ -89,6 +89,7 @@ export function calendar(s: View, pick: (p: PlantId) => void) {
     if (now === 'gut') first.append(el('small', ' jetzt', 'jetzt')); else if (house === 'gut') first.append(el('small', ' jetzt im Gewächshaus', 'jetzt'));
     for (let m = 0; m < 8; m++) { const c = r.insertCell(), w = el('div', '', 'wochen'); for (let d = m * 4 + 1; d <= m * 4 + 4; d++) { const free = timing(id, d, false) === 'gut'; w.append(el('i', '', `${free ? 'frei' : timing(id, d, true) === 'gut' ? 'haus' : ''}${d === s.day ? ' heute' : ''}`)); } c.append(w); }
     r.insertCell().textContent = p.flower ? `blüht nach ${p.ripe} ${p.ripe === 1 ? 'Woche' : 'Wochen'}` : `${p.ripe} Wochen`;
+    const gain = r.insertCell(); if (!p.flower) { const v = weeklyProfit(id), bar = el('i', '', 'gewinn'); bar.style.width = `${Math.round(v * 28)}px`; gain.append(`${v.toFixed(1).replace('.', ',')} €`, bar); }
     const n = r.insertCell(); n.append(el('div', p.good.length ? `+ ${names(p.good)}` : id === 'ringelblume' ? '+ allem Gemüse' : p.flower ? 'Bienen und Frieden' : ''), el('div', p.bad.length ? `− ${names(p.bad)}` : '', 'schlecht'));
   }
   const d = el('div', '', 'rollen'); d.append(t); return d;

@@ -1,4 +1,4 @@
-import { monthOf, type BuildId, type PlantId, type UpgradeId, type Weather } from '../sim';
+import { monthOf, type Branch, type BuildId, type PlantId, type UpgradeId, type Weather } from '../sim';
 
 export const PLANT_NAMES: Record<PlantId, string> = {
   radieschen: 'Radieschen',
@@ -32,15 +32,24 @@ export const BUILD_TEXT: Record<BuildId, { name: string; info: string }> = {
   haus3: { name: 'Gewächshaus 3 × 3', info: 'Schützt vor Frost, hält aber den Regen ab. Braucht eine Genehmigung.' },
   entfernen: { name: 'Entfernen', info: 'Macht Gebautes wieder zu Rasen und nimmt Pflanzen heraus.' },
 };
+export const BRANCH_NAMES: Record<Branch, string> = { boden: 'Boden', wasser: 'Wasser', ernte: 'Saat und Ernte', nachbarn: 'Hecke und Nachbarn' };
 export const UPGRADE_TEXT: Record<UpgradeId, { name: string; info: string }> = {
-  bretter: { name: 'Trittbretter', info: 'Beete werden beim Betreten nicht mehr fest.' },
   hacke: { name: 'Gute Hacke', info: 'Alles mit der Hacke geht doppelt so schnell.' },
+  bretter: { name: 'Trittbretter', info: 'Beete werden beim Betreten nicht mehr fest.' },
+  mulchen: { name: 'Mulchdecke', info: 'Weniger als halb so viel neues Unkraut.' },
+  terra: { name: 'Terra preta', info: 'Ein Fünftel mehr Ertrag auf allen Beeten. Rezept geheim.' },
   kanne: { name: 'Große Kanne', info: 'Fasst doppelt so viel Wasser.' },
-  sae: { name: 'Säleiste', info: 'Bepflanzt drei Beete nebeneinander auf einmal.' },
-  korb: { name: 'Erntewagen', info: 'Erntet drei Beete nebeneinander auf einmal.' },
-  akku: { name: 'Akkuschere', info: 'Fast so schnell wie die Motorschere, aber leise.' },
+  tonkugeln: { name: 'Tonkugeln', info: 'Pflanzen überstehen eine trockene Woche mehr.' },
   schlauch: { name: 'Gartenschlauch', info: 'Gießt drei Beete auf einmal, nie wieder nachfüllen.' },
   computer: { name: 'Bewässerungscomputer', info: 'Gießt jeden Morgen alles. Horst sagt, das sei kein Gärtnern.' },
+  sae: { name: 'Säleiste', info: 'Bepflanzt drei Beete nebeneinander auf einmal.' },
+  korb: { name: 'Erntewagen', info: 'Erntet drei Beete nebeneinander auf einmal.' },
+  kasse: { name: 'Vertrauenskasse', info: '15 % mehr beim Verkauf am Gartentor. Horst zählt heimlich nach.' },
+  bienen: { name: 'Bienenstock', info: 'Bestäubt den ganzen Garten, dazu jeden Abend 4 € für Honig.' },
+  schnur: { name: 'Richtschnur', info: 'Du schneidest auf 1,05 m statt 1,15 m. Hält länger.' },
+  akku: { name: 'Akkuschere', info: 'Fast so schnell wie die Motorschere, aber leise.' },
+  bank: { name: 'Gartenbank', info: 'Immer sitzt jemand drauf. Jeden Abend 1 Frieden.' },
+  nadel: { name: 'Vereinsnadel in Bronze', info: 'Horst schaut doppelt so lange hin, bevor er etwas aufschreibt.' },
 };
 export const WEATHER: Record<Weather, string> = { mild: 'mild', trocken: 'trocken', regen: 'Regen', hitze: 'Hitze', frost: 'klar, nachts Frost' };
 export const MONTHS = ['März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober'];

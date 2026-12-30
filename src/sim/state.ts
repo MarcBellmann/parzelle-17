@@ -67,7 +67,7 @@ export function newGame(seed: number, tempo = 8): State {
 export const addPeace = (s: State, n: number) => { s.peace = clamp(s.peace + (n > 0 && s.peace >= 70 ? Math.ceil(n / 3) : n), 0, 100); };
 export interface Check { id: 'ziele' | 'hecke' | 'abmahnung' | 'frieden'; ok: boolean; value: number }
 /** Was am Abend über einen Spieltag zu berichten ist. */
-export interface Report { day: number; month: number; sold: number; weather: Weather; frozen: number; dried: number; weeds: number; ripe: number; praise: number; area: number; goalMet: boolean; checks: Check[] | null; tomorrow: Weather }
+export interface Report { day: number; month: number; sold: number; honey?: number; bench?: boolean; weather: Weather; frozen: number; dried: number; weeds: number; ripe: number; praise: number; area: number; goalMet: boolean; checks: Check[] | null; tomorrow: Weather }
 export function load(text: string | null): State | null {
   try {
     const s = JSON.parse(text ?? '') as State;

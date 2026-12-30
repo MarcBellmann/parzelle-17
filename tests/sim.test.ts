@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GOALS, PLANTS, PLANT_IDS, action, castRay, checks, choose, command, cropArea, factors, goalsMet, hidden, interaction, load, maxHedge, newGame, planAt, seedCost, shaded, step, target, timing, type PlantId, type State, type UpgradeId } from '../src/sim';
+import { GOALS, TREE, catchTime, nextUpgrades, PLANTS, PLANT_IDS, action, castRay, checks, choose, command, cropArea, factors, goalsMet, hidden, interaction, load, maxHedge, newGame, planAt, seedCost, shaded, step, target, timing, type PlantId, type State, type UpgradeId } from '../src/sim';
 import { fireCard, grillCard, horstCard, workbenchCard } from '../src/sim/cards';
 import { isWet } from '../src/sim/garden';
 import { endDay } from '../src/sim/day';
@@ -34,7 +34,7 @@ describe('Garten', () => {
   });
   test('Ernte bringt Geld, die Fläche zählt noch zwei Tage', () => {
     const s = fresh(); s.weather.fill('mild'); const c = sow(s, 9, 6, 'radieschen'); c.age = 4; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true });
-    expect(s.basket).toBe(4); expect(cropArea(s)).toBe(1); s.day = 3; expect(cropArea(s)).toBe(1); s.day = 4; expect(cropArea(s)).toBe(0);
+    expect(s.basket).toBe(3); expect(cropArea(s)).toBe(1); s.day = 3; expect(cropArea(s)).toBe(1); s.day = 4; expect(cropArea(s)).toBe(0);
   });
   test('Tomaten tragen mehrmals', () => {
     const s = fresh(20); const c = sow(s, 9, 6, 'tomate'); c.age = 10; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true });
@@ -127,6 +127,8 @@ describe('Bauen im laufenden Spiel', () => {
 });
 
 describe('Hof und Werkbank', () => {
+  /** Kauft, was davor fehlt, gleich mit. */
+  const buyUpTo = (s: State, id: UpgradeId) => { for (const u of Object.values(TREE).find(b => b.some(u => u.id === id))!) { if (!s.owned.includes(u.id)) buy(s, u.id); if (u.id === id) return; } };
   const buy = (s: State, id: UpgradeId) => { const c = workbenchCard(s.money, s.owned); s.cards = [c]; choose(s, c.acts.indexOf(id)); s.cards = []; };
   const rich = () => { const s = fresh(); s.money = 1000; return s; };
   test('gebaut wird bis an den oberen Rand, aber nicht in der Laube', () => { const s = fresh(); expect(planAt(s, 15, 1, 'beet')).toBe(''); expect(planAt(s, 8, 2, 'beet')).not.toBe(''); });
@@ -134,16 +136,27 @@ describe('Hof und Werkbank', () => {
     const s = fresh(); expect(planAt(s, 8, 4, 'entfernen')).not.toBe(''); expect(planAt(s, 9, 4, 'beet')).not.toBe(''); cell(s, 15, 8).ground = 'tonne'; expect(planAt(s, 9, 4, 'entfernen')).toBe('');
   });
   test('vom Hof aus: Wasser holen und Werkbank öffnen', () => { const s = fresh(); s.can = 0; s.tool = 'kanne'; face(s, 9, 4); run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); face(s, 8, 4); run(s, 0.05); run(s, 0.1, { use: true }); expect(s.cards[0].id).toBe('werkbank'); });
-  test('zu teuer heißt nicht wählbar', () => { const s = fresh(); buy(s, 'schlauch'); expect(s.owned).toEqual([]); expect(s.money).toBe(30); buy(s, 'kanne'); expect(s.owned).toEqual(['kanne']); expect(s.money).toBe(0); expect(s.can).toBe(CAN * 2); });
+  test('zu teuer heißt nicht wählbar', () => { const s = fresh(); buy(s, 'sae'); expect(s.owned).toEqual([]); expect(s.money).toBe(30); buy(s, 'kanne'); expect(s.owned).toEqual(['kanne']); expect(s.money).toBe(0); expect(s.can).toBe(CAN * 2); });
   test('was der Regen nass hält, lässt sich nicht gießen, auch ohne Vermerk vom Morgen', () => {
     const s = fresh(); s.weather[0] = 'regen'; s.tool = 'kanne'; sow(s, 10, 6, 'salat'); face(s, 10, 6); expect(isWet(s, 10, 6)).toBe(true); expect(action(s)).toBeNull();
     s.owned = ['schlauch']; expect(action(s)).toBeNull();
     s.houses.push({ x: 9, y: 5, size: 2, built: true }); expect(isWet(s, 10, 6)).toBe(false); expect(action(s)?.what).toEqual({ do: 'giessen' });
   });
-  test('Schlauch gießt drei Beete ohne Kanne', () => { const s = rich(); buy(s, 'schlauch'); s.can = 0; const c = [9, 10, 11, 12].map(x => sow(s, x, 6, 'salat')); s.tool = 'kanne'; face(s, 10, 6); run(s, 0.05); run(s, 0.4, { work: true }); expect(c.map(c => c.wet)).toEqual([true, true, true, false]); });
+  test('Schlauch gießt drei Beete ohne Kanne', () => { const s = rich(); buyUpTo(s, 'schlauch'); s.can = 0; const c = [9, 10, 11, 12].map(x => sow(s, x, 6, 'salat')); s.tool = 'kanne'; face(s, 10, 6); run(s, 0.05); run(s, 0.4, { work: true }); expect(c.map(c => c.wet)).toEqual([true, true, true, false]); });
   test('Säleiste bezahlt jedes Beet und überzieht nie', () => { const s = rich(); buy(s, 'sae'); s.money = 2; s.seedKind = 'moehre'; s.tool = 'saat'; face(s, 10, 6); run(s, 0.05); run(s, 0.65, { work: true }); expect(s.money).toBe(0); expect(s.cells.filter(c => c.plant).length).toBe(2); });
-  test('Akkuschere ist schnell und leise', () => { const s = rich(); s.day = 3; s.minute = 800; buy(s, 'akku'); s.tool = 'schere'; Object.assign(s.player, { x: 14.5, y: 11.5, fx: 0, fy: 1 }); run(s, 0.05); run(s, 1, { work: true }); expect(s.noisy).toBe(false); run(s, 0.6, { work: true }); expect(s.hedge[8]).toBe(115); });
-  test('Trittbretter und Bewässerungscomputer', () => { const s = rich(); buy(s, 'bretter'); buy(s, 'computer'); const c = sow(s, 10, 6, 'moehre'); Object.assign(s.player, { x: 10.5, y: 6.5 }); run(s, 5); expect(c.trampled).toBe(0); endDay(s); expect(c.wet).toBe(true); });
+  test('Akkuschere ist schnell und leise', () => { const s = rich(); s.day = 3; s.minute = 800; buyUpTo(s, 'akku'); s.tool = 'schere'; Object.assign(s.player, { x: 14.5, y: 11.5, fx: 0, fy: 1 }); run(s, 0.05); run(s, 1, { work: true }); expect(s.noisy).toBe(false); run(s, 0.6, { work: true }); expect(s.hedge[8]).toBe(105); });
+  test('jeder Zweig geht der Reihe nach, nach dem Kauf bleibt der Baum offen', () => {
+    const s = rich(); expect(nextUpgrades(s.owned).map(u => u.id)).toEqual(['hacke', 'kanne', 'sae', 'schnur']); buy(s, 'schlauch'); expect(s.owned).toEqual([]);
+    s.cards = [workbenchCard(s.money, s.owned)]; choose(s, 1); expect(s.owned).toEqual(['kanne']); expect(s.cards[0].acts).toEqual(['hacke', 'tonkugeln', 'sae', 'schnur', 'nein']); choose(s, 4); expect(s.cards).toEqual([]);
+    s.money = 2000; for (const b of Object.values(TREE)) buyUpTo(s, b[3].id); expect(s.owned).toHaveLength(16); expect(workbenchCard(s.money, s.owned).acts).toEqual(['nein']);
+  });
+  test('Terra preta, Bienenstock und Kasse bringen mehr Geld', () => {
+    const s = fresh(12); expect(factors(s, 14, 8, 'gurke').map(f => f.id)).not.toContain('bienen'); s.owned = ['terra', 'bienen', 'kasse']; expect(factors(s, 14, 8, 'gurke').map(f => f.id)).toEqual(expect.arrayContaining(['terra', 'bienen']));
+    s.money = 0; s.basket = 100; endDay(s); expect(s.money).toBe(119);
+  });
+  test('Tonkugeln schenken eine trockene Woche', () => { for (const [owned, alive] of [[[], false], [['tonkugeln'], true]] as [UpgradeId[], boolean][]) { const s = fresh(); s.weather.fill('mild'); s.owned = owned; const c = sow(s, 10, 6, 'moehre'); for (let i = 0; i < 3; i++) { s.cards = []; endDay(s); } expect(!!c.plant).toBe(alive); } });
+  test('Bank und Vereinsnadel', () => { const s = fresh(); expect(catchTime(s)).toBe(3); s.owned = ['bank', 'nadel']; expect(catchTime(s)).toBe(6); endDay(s); expect(s.peace).toBe(51); });
+  test('Trittbretter und Bewässerungscomputer', () => { const s = rich(); buyUpTo(s, 'bretter'); buyUpTo(s, 'computer'); const c = sow(s, 10, 6, 'moehre'); Object.assign(s.player, { x: 10.5, y: 6.5 }); run(s, 5); expect(c.trampled).toBe(0); endDay(s); expect(c.wet).toBe(true); });
 });
 
 describe('Klein anfangen', () => {

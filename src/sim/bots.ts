@@ -1,5 +1,5 @@
 import { workbenchCard } from './cards';
-import { PLANTS, UPGRADES, type PlantId, type Tool, type UpgradeId } from './data';
+import { PLANTS, UPGRADES, nextUpgrades, type PlantId, type Tool, type UpgradeId } from './data';
 import { cellAt, timing } from './garden';
 import { target } from './actions';
 import { choose } from './choose';
@@ -12,7 +12,7 @@ import { HEDGE, cellPos } from './world';
 export interface Bot { until: number; garden: boolean; plants: PlantId[]; hedge: 'hand' | 'motor-mittags' | null; anytime?: boolean; buys?: UpgradeId[] }
 const MIX: PlantId[] = ['moehre', 'zwiebel', 'kartoffel', 'tomate', 'gurke', 'bohne', 'salat', 'spinat', 'radieschen'];
 export const BOTS: Record<string, Bot> = {
-  'sorgfältig': { until: 1200, garden: true, plants: MIX, hedge: 'hand', buys: ['hacke', 'kanne', 'bretter', 'sae', 'korb', 'akku', 'schlauch', 'computer'] },
+  'sorgfältig': { until: 1200, garden: true, plants: MIX, hedge: 'hand', buys: ['hacke', 'kanne', 'sae', 'korb', 'kasse', 'bretter', 'tonkugeln', 'schlauch', 'schnur', 'akku', 'terra', 'mulchen', 'bienen', 'computer', 'bank', 'nadel'] },
   'gemütlich': { until: 840, garden: true, plants: ['moehre', 'kartoffel', 'bohne', 'salat', 'radieschen'], hedge: 'hand' },
   'Faulpelz': { until: 540, garden: false, plants: [], hedge: null },
   'Rebell': { until: 1200, garden: true, plants: MIX, hedge: 'motor-mittags' },
@@ -62,8 +62,8 @@ export function play(b: Bot, seed: number): State {
   while (!s.over) {
     if (s.day !== day) {
       day = s.day; steps = 0;
-      const u = UPGRADES.find(u => u.id === b.buys?.find(id => !s.owned.includes(id)));
-      if (u && s.money >= u.cost + 40) { const c = workbenchCard(s.money, s.owned); s.cards.unshift(c); choose(s, c.acts.indexOf(u.id)); }
+      const u = UPGRADES.find(u => u.id === b.buys?.find(id => nextUpgrades(s.owned).some(n => n.id === id)));
+      if (u && s.money >= u.cost + 40) { const c = workbenchCard(s.money, s.owned); s.cards.unshift(c); choose(s, c.acts.indexOf(u.id)); choose(s, s.cards[0].acts.length - 1); }
     }
     if (++steps > 12000) throw new Error(`Tag ${s.day} endet nicht`);
     while (s.cards.length) choose(s, s.cards[0].id === 'heim' ? 1 : 0);

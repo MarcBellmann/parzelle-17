@@ -1,4 +1,4 @@
-import { UPGRADES, type UpgradeId, type Weather } from './data';
+import { nextUpgrades, type UpgradeId, type Weather } from './data';
 import type { Report } from './state';
 
 /** Eine Karte unterbricht das Spiel und verlangt eine Antwort. Sie enthält nur Daten, den Wortlaut kennt src/text. */
@@ -18,6 +18,6 @@ export const horstCard = (beer: boolean, flowers: boolean, home = false): Card =
 export const grillCard = (money: number): Card => ({ id: 'grillen', acts: [...(money >= 6 ? ['wurst' as const] : []), ...(money >= 2 ? ['gemuese' as const] : []), 'nein'] });
 export const fireCard = (ban: boolean): Card => ({ id: 'feuer', ban, acts: ['an', 'nein'] });
 export function workbenchCard(money: number, owned: readonly UpgradeId[]): Card {
-  const left = UPGRADES.filter(u => !owned.includes(u.id));
+  const left = nextUpgrades(owned);
   return { id: 'werkbank', money, acts: [...left.map(u => u.id), 'nein'], off: [...left.map(u => u.cost > money), false] };
 }

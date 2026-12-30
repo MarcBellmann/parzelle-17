@@ -86,8 +86,9 @@ test('Untermenüs: Werkzeuge, Saatgut mit Reitern, Motorschere ab Tag 3, Schlie�
 test('Werkbank im Hof', async ({ page }, info) => {
   await open(page); await page.keyboard.press('Enter'); await patch(page, "s.money=70;s.tool='korb';Object.assign(s.player,{x:8.5,y:5.3,fx:0,fy:-1})");
   await page.keyboard.press('f', { delay: 80 }); await expect(page.locator('#karte h2')).toHaveText('Werkzeug bestellen'); await page.screenshot({ path: info.outputPath('werkbank.png') });
-  await page.keyboard.press('8'); await expect(page.locator('#karte')).toBeVisible(); expect((await state(page)).owned).toEqual([]);
-  await page.keyboard.press('3'); await expect(page.locator('#schleier')).toBeHidden(); expect(await state(page)).toMatchObject({ owned: ['kanne'], money: 40 });
+  await expect(page.locator('.stufe')).toHaveCount(16); await page.locator('.stufe', { hasText: 'Gartenschlauch' }).click({ force: true }); expect((await state(page)).owned).toEqual([]);
+  await page.keyboard.press('2'); await expect(page.locator('.stufe.hat')).toHaveText(/Große Kanne/); await page.locator('.stufe', { hasText: 'Gute Hacke' }).click(); await expect(page.locator('.stufe.hat')).toHaveCount(2);
+  expect(await state(page)).toMatchObject({ owned: ['kanne', 'hacke'], money: 15 }); await page.keyboard.press('Escape'); await expect(page.locator('#schleier')).toBeHidden();
 });
 test('Favoriten: vorbelegt, belegen, benutzen, leeren, nach dem Neuladen noch da', async ({ page }, info) => {
   await open(page); await page.keyboard.press('Enter'); const bar = page.locator('#werkzeuge'), hint = page.locator('#hinweis');

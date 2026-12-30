@@ -71,7 +71,7 @@ export function cardText(c: Card): Page {
     case 'feuer': return c.ban
       ? page('gespraech', 'An der Feuerschale', 'Waldbrandgefahr', 'Seit Tagen kein Regen. Am Vereinsheim hängt ein Schild: „Offenes Feuer verboten. Auch kleines. Auch gemütliches.“', 'Trotzdem anzünden (3 €)', 'Lieber nicht')
       : page('gespraech', 'An der Feuerschale', 'Ein Feuer?', 'Das Holz ist trocken, der Abend mild. Heute darf es bis 22 Uhr gehen.', 'Anzünden (3 €)', 'Lieber nicht');
-    case 'werkbank': return page('gespraech', 'An der Werkbank', 'Werkzeug bestellen', c.acts.length > 1 ? `Auf der Werkbank liegt der Katalog „Der Kleingärtner“, Ausgabe 1994. Die Preise gelten noch.\n\nDu hast ${c.money} €.` : 'Du besitzt alles, was der Katalog hergibt. Horst nennt es „Fuhrpark“.', ...c.acts.map(order));
+    case 'werkbank': return page('gespraech', 'An der Werkbank', 'Werkzeug bestellen', c.acts.length > 1 ? `Der Katalog „Der Kleingärtner“, Ausgabe 1994. Die Preise gelten noch. Du hast ${c.money} €.` : 'Du besitzt alles, was der Katalog hergibt. Horst nennt es „Fuhrpark“.', ...c.acts.map(order));
     case 'feierabend': return page('bericht', dateName(c.report.day), 'Feierabend', reportText(c.report), 'Nächster Tag');
   }
 }
@@ -79,6 +79,7 @@ export function cardText(c: Card): Page {
 function reportText(r: Report): string {
   const l: string[] = [];
   if (r.sold) l.push(`Verkauf am Gartentor: ${r.sold} €.`);
+  if (r.honey) l.push(`Honig vom Bienenstock: ${r.honey} €.`);
   if (r.weather === 'regen') l.push('Es hat geregnet. Alle Beete im Freien sind versorgt.');
   if (r.weather === 'frost') l.push('Nachts hat es gefroren.');
   if (r.frozen) l.push(`Erfrorene Pflanzen: ${r.frozen}. Der Baumarkt freut sich auf dich.`);
@@ -86,6 +87,7 @@ function reportText(r: Report): string {
   if (r.weeds) l.push(`Neues Unkraut: ${r.weeds}.`);
   if (r.ripe) l.push(`Neu erntereif: ${r.ripe}.`);
   if (r.praise) l.push(`Deine Blumen werden vom Weg aus bewundert (+${r.praise} Frieden).`);
+  if (r.bench) l.push('Auf deiner Bank saß wieder jemand (+1 Frieden).');
   if (r.month < GOALS.length) l.push(`Gemüse: ${r.area} Felder. Ziel im ${MONTHS[r.month]}: ${GOALS[r.month]}${r.goalMet ? ', geschafft.' : '.'}`);
   if (r.checks) l.push('', `Zwischenstand ${MONTHS[r.month]}:`, ...r.checks.map(c => `${c.ok ? '✓' : '✗'} ${checkName(c)}: ${checkValue(c)}`));
   return `${l.join('\n')}\n\nMorgen: ${WEATHER[r.tomorrow]}.`;

@@ -1,5 +1,5 @@
 /** Folgen der Antworten auf Karten. */
-import { info } from './cards';
+import { info, workbenchCard } from './cards';
 import { UPGRADES } from './data';
 import { endDay } from './day';
 import { warn } from './horst';
@@ -27,6 +27,7 @@ export function choose(s: State, i: number) {
     s.money -= u.cost; s.owned.push(u.id);
     if (u.id === 'akku') { s.akku = true; s.motor = false; }
     if (u.id === 'kanne') s.can = canMax(s);
+    s.cards.unshift(workbenchCard(s.money, s.owned)); // offen lassen, bis man zurückgeht wählt
   }
   if (c.id === 'grillen' && act !== 'nein') {
     const wurst = act === 'wurst'; s.grilled = true; s.money -= wurst ? 6 : 2; s.distractedUntil = 0;

@@ -68,3 +68,21 @@ fieldset { border: 0; border-top: 1px solid var(--line); margin: 0 0 12px; paddi
 .kalender td button:hover { border-color: var(--ink); } .kalender td button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .kalender .jetzt { color: #2c6a2a; font-weight: bold; } .schlecht { color: var(--red); }
 .wochen { display: grid; grid-template-columns: repeat(4, 11px); gap: 1px; padding-top: 5px; } .wochen i { height: 16px; background: #dfe4d2; } .wochen .frei { background: #4f8f45; } .wochen .haus { background: #6aa7c9; } .wochen .heute { outline: 2px solid var(--red); }
+#karte.werkzeugbaum { width: min(1120px, 100%); padding: 20px 24px; }
+#karte.werkzeugbaum .text { margin-bottom: 10px; }
+.baum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 18px; margin-bottom: 14px; }
+.zweig { display: grid; grid-template-rows: auto repeat(4, 1fr); row-gap: 18px; }
+.zweig h3 { margin: 0 0 -10px; font-size: 1rem; }
+.stufe { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; text-align: left; padding: 9px 10px; background: transparent; border: 1px solid var(--line); border-radius: 6px; line-height: 1.3; }
+.stufe + .stufe::before { content: ''; position: absolute; left: 29px; top: -19px; width: 3px; height: 18px; background: var(--line); }
+.stufe.hat + .stufe::before { background: var(--hedge); }
+.stufe img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.stufe p { margin: 1px 0 3px; font-size: .84rem; }
+.stufe small { font-size: .84rem; color: var(--muted); }
+.stufe.hat { background: #dfe9d2; border-color: var(--hedge); color: var(--ink); } .stufe.hat small { color: #2c6a2a; font-weight: bold; }
+.stufe.frei { border: 2px solid var(--ink); padding: 8px 9px; background: #fff; cursor: pointer; } .stufe.frei small { color: var(--ink); font-weight: bold; }
+.stufe.frei:hover { background: #ffe37a; }
+.stufe.teuer { border-color: var(--muted); color: var(--ink); }
+.stufe.zu { border-style: dashed; color: var(--muted); } .stufe.zu img { filter: grayscale(1); opacity: .45; }
+@media (max-width: 860px) { .baum { grid-template-columns: repeat(2, 1fr); row-gap: 20px; } }
+.gewinn { display: block; height: 5px; margin-top: 3px; background: #4f8f45; border-radius: 2px; }

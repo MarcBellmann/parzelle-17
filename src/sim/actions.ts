@@ -77,7 +77,7 @@ function oneTile(s: View, x: number, y: number): Action | null {
   }
   if (t === 'hecke' && s.tool === 'schere') {
     const i = x - HEDGE.x;
-    if (s.hedge[i] > 120) return { key: at, what: { do: 'schneiden', shears: shears(s) }, time: { motor: 1, akku: 1.5, hand: 4 }[shears(s)], noisy: s.motor, run: s => { s.hedge[i] = 115; } };
+    if (s.hedge[i] > 120) return { key: at, what: { do: 'schneiden', shears: shears(s) }, time: { motor: 1, akku: 1.5, hand: 4 }[shears(s)], noisy: s.motor, run: s => { s.hedge[i] = has(s, 'schnur') ? 105 : 115; } };
   }
   // Mit leerer Kanne ist an der Tonne eindeutig, was gemeint ist. Sonst füllt man mit der Taste für Gegenstände.
   if (s.tool === 'kanne' && s.can === 0) return refill(s, x, y);

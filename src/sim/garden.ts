@@ -29,7 +29,7 @@ function near(s: View, x: number, y: number, r: number, f: (c: CellView) => bool
   return false;
 }
 export const blooming = (c: CellView) => !!c.plant && !!PLANTS[c.plant].flower && c.age >= PLANTS[c.plant].ripe;
-export interface Factor { id: 'zeit' | 'schatten' | 'fest' | 'schlechterNachbar' | 'guterNachbar' | 'familie' | 'kompost' | 'bienen' | 'gepflegt' | 'gewaechshaus'; grow: number; yield: number }
+export interface Factor { id: 'zeit' | 'schatten' | 'fest' | 'schlechterNachbar' | 'guterNachbar' | 'familie' | 'kompost' | 'bienen' | 'gepflegt' | 'gewaechshaus' | 'terra'; grow: number; yield: number }
 /** Alle Einflüsse auf eine (gedachte) Pflanze an diesem Ort. Die Anzeige nutzt dieselbe Liste wie die Regeln. */
 export function factors(s: View, x: number, y: number, id: PlantId): Factor[] {
   const c = cellAt(s, x, y)!, p = PLANTS[id], house = !!houseAt(s, x, y), out: Factor[] = [];
@@ -42,11 +42,14 @@ export function factors(s: View, x: number, y: number, id: PlantId): Factor[] {
   add(near(s, x, y, 1, n => !!n.plant && (p.good.includes(n.plant) || (!p.flower && n.plant === 'ringelblume'))), 'guterNachbar', 1, 1.25);
   add(c.last !== null && PLANTS[c.last].family === p.family, 'familie', 1, 0.6);
   add(near(s, x, y, 2, n => n.ground === 'kompost'), 'kompost', 1, 1.25);
-  add(!!p.fruit && near(s, x, y, 3, n => n.ground === 'blumen' || blooming(n)), 'bienen', 1, 1.25);
+  add(!!p.fruit && (s.owned.includes('bienen') || near(s, x, y, 3, n => n.ground === 'blumen' || blooming(n))), 'bienen', 1, 1.25);
   add(!!c.plant && c.age >= 1 && !c.neglected, 'gepflegt', 1, 1.3);
   add(!!p.house && house, 'gewaechshaus', 1.25, 1.2);
+  add(s.owned.includes('terra'), 'terra', 1, 1.2);
   return out;
 }
+/** So viele trockene Nächte hintereinander sind eine zu viel. */
+export const dryLimit = (s: View) => (s.owned.includes('tonkugeln') ? 4 : 3);
 export const growth = (f: Factor[]) => f.reduce((a, b) => a * b.grow, 1);
 export const harvestValue = (s: View, x: number, y: number, id: PlantId) => Math.max(1, Math.round(factors(s, x, y, id).reduce((a, b) => a * b.yield, PLANTS[id].price)));
 
@@ -67,11 +70,11 @@ export function night(s: State, weather: string, random: () => number) {
       c.dry = isWet(s, x, y) || (weather === 'regen' && !house) ? 0 : c.dry + (weather === 'hitze' ? 2 : 1);
       if (c.dry >= 2 || c.weed) c.neglected = true;
       if (weather === 'frost' && p.frost && !house) { clear(c, null); n.frozen++; }
-      else if (c.dry >= 3) { clear(c, null); n.dried++; }
+      else if (c.dry >= dryLimit(s)) { clear(c, null); n.dried++; }
       else if (!c.weed) { const was = c.age; c.age += rates[i]; if (was < p.ripe && c.age >= p.ripe && !p.flower) n.ripe++; }
     }
     c.wet = false;
-    if (c.ground === 'beet' && !c.weed && random() < 0.05) { c.weed = true; n.weeds++; }
+    if (c.ground === 'beet' && !c.weed && random() < (s.owned.includes('mulchen') ? 0.02 : 0.05)) { c.weed = true; n.weeds++; }
   });
   return n;
 }

@@ -10,6 +10,7 @@ import { entries, hasMenu, type Menu } from './ui/menu';
 import { cardText } from './text/cards';
 import { ENDE, INFO } from './text/frame';
 import { PLAN_NOTES } from './text/hints';
+import { tree } from './ui/tree';
 import { calendar, closeCard, drawHud, openCard, settings, verdict } from './ui/ui';
 
 const start = (tempo?: number) => newGame(Number(new URLSearchParams(location.search).get('seed')) || Date.now() % 2 ** 31, tempo);
@@ -64,7 +65,7 @@ function dialogs() {
   else if (reading) show('kalender', { kind: 'kalender', from: 'Grün: im Freien. Blau: nur im Gewächshaus. Rot umrandet: diese Woche.', title: 'Gartenkalender', text: 'Klick auf eine Pflanze, um ihr Saatgut zu nehmen. Schließen mit K oder Esc.', choices: ['Schließen'], extra: calendar(s, p => { command(s, { do: 'saatgut', plant: p }); command(s, { do: 'werkzeug', tool: 'saat' }); menu = null; answer?.(0); }) }, () => { reading = false; });
   else if (s.cards.length) {
     const c = s.cards[0];
-    if (!shown) { sounds.brief(); show(`karte${cardNo++}`, { ...cardText(c), off: c.off }, i => choose(s, i)); }
+    if (!shown) { sounds.brief(); show(`karte${cardNo++}`, { ...cardText(c), off: c.off, ...(c.id === 'werkbank' && { kind: 'werkzeugbaum', extra: tree(s, c.acts, i => answer?.(i)), onlyLast: true }) }, i => choose(s, i)); }
   } else if (s.over) show('ende', { kind: 'brief', from: 'KGV Abendfrieden 1923 e. V.', title: ENDE[s.over][0], text: ENDE[s.over][1], extra: verdict(s), choices: ['Noch einmal von vorn'] }, restart);
 }
 function restart() { menu = null; inHand = { tool: 'hacke' }; s = start(s.tempo); savedDay = 1; clearSave(); }
@@ -73,7 +74,7 @@ addEventListener('keydown', e => {
   unlock();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !(e.target instanceof HTMLInputElement)) e.preventDefault();
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape') { if (paused) answer?.(0); else if (reading) answer?.(0); else if (menu) menu = null; else if (!shown) paused = true; return; }
+  if (e.code === 'Escape') { if (paused || reading) answer?.(0); else if (s.cards[0]?.id === 'werkbank') answer?.(options - 1); else if (menu) menu = null; else if (!shown) paused = true; return; }
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code), num = n ? Number(n[1]) - 1 : -1;
   if (e.code === 'KeyK' && reading) { answer?.(0); return; }
   if (answer) { // Nur ein neuer Tastendruck beantwortet eine Karte, nie eine gehaltene Taste.

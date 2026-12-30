@@ -9,7 +9,7 @@ import { cellPos } from './world';
 /** Zentimeter je Woche, März bis Oktober. Im Mai und Juni treibt eine Hecke am stärksten, Regen legt noch einen drauf. */
 const HEDGE_GROWTH = [1, 2, 3, 3, 2, 2, 1, 1];
 export function endDay(s: State) {
-  const w = s.weather[s.day - 1], sold = s.basket;
+  const w = s.weather[s.day - 1], sold = Math.round(s.basket * (has(s, 'kasse') ? 1.15 : 1)), honey = has(s, 'bienen') ? 4 : 0;
   s.cards = [];
   if (s.day >= 3 && s.inspections < 2) { s.inspections = 2; inspect(s); } // Horst misst auch, wenn du schon weg bist
   const letters = s.cards;
@@ -17,15 +17,16 @@ export function endDay(s: State) {
   if (month < GOALS.length) s.best[month] = Math.max(s.best[month], area);
   const blooms = s.cells.filter(blooming).length, praise = Math.min(3, Math.ceil(blooms / 3));
   const { frozen, dried, weeds, ripe } = night(s, w, () => random(s));
-  s.money += sold; s.basket = 0;
+  s.money += sold + honey; s.basket = 0;
   if (blooms) addPeace(s, praise);
+  if (has(s, 'bank')) addPeace(s, 1);
   while (s.stage < STAGES.length && area >= STAGES[s.stage]) { // Etappen belohnen den kleinen Anfang
     s.money += GIFT[s.stage]; addPeace(s, 2);
     if (s.stage === 0) s.free.push('grill');
     if (s.stage === 2) s.free.push('feuer');
     letters.push(info({ id: 'etappe', stage: s.stage++ }));
   }
-  const report: Report = { day: s.day, month, sold, weather: w, frozen, dried, weeds, ripe, praise: blooms ? praise : 0, area, goalMet: s.best[month] >= GOALS[month], checks: s.day % 4 === 0 && s.day < DAYS ? checks(s) : null, tomorrow: s.weather[s.day] };
+  const report: Report = { day: s.day, month, sold, honey, bench: has(s, 'bank'), weather: w, frozen, dried, weeds, ripe, praise: blooms ? praise : 0, area, goalMet: s.best[month] >= GOALS[month], checks: s.day % 4 === 0 && s.day < DAYS ? checks(s) : null, tomorrow: s.weather[s.day] };
   s.hedge = s.hedge.map(h => (h ? h + HEDGE_GROWTH[month] + (w === 'regen' && random(s) < 0.6 ? 1 : 0) : 0));
   if (s.day >= DAYS) {
     const ok = checks(s), missed = ok.filter(c => !c.ok).length;

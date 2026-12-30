@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, PLOTS, ROWS, yildizAt, isWet, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
+import { catchTime, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, PLOTS, ROWS, yildizAt, isWet, dryLimit, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
 import { T, makeArt, put } from './art';
 import { Ground as Soil } from './ground';
 import { hedges } from './hedges';
@@ -69,7 +69,7 @@ export class Garten extends Phaser.Scene {
       f.thing.setVisible(!!THING[c.ground]).setTexture(THING[c.ground] ?? 'tonne').setX((pos.x + 0.5) * T);
       f.plan.setVisible(!!c.plan); if (c.plan) f.plan.setTexture(THING[c.plan] ?? GHOST[c.plan] ?? 'gras').setTint(0x9fc4ff);
       f.weed.setVisible(c.weed).setFlipX(i % 2 === 0); f.plant.setVisible(!!c.plant);
-      if (c.plant) { const g = c.age / PLANTS[c.plant].ripe; f.plant.setTexture(`${c.plant}-${g >= 1 ? 4 : g >= 0.7 ? 3 : g >= 0.4 ? 2 : g >= 0.15 ? 1 : 0}`).setRotation(this.calm ? 0 : (Math.sin(time / 620 + pos.x * 0.7 + pos.y * 0.3) + Math.sin(time / 270 + pos.x * 1.9)) * 0.045).setTint(c.dry >= 2 && !isWet(s, pos.x, pos.y) ? 0xd8c890 : 0xffffff); }
+      if (c.plant) { const g = c.age / PLANTS[c.plant].ripe; f.plant.setTexture(`${c.plant}-${g >= 1 ? 4 : g >= 0.7 ? 3 : g >= 0.4 ? 2 : g >= 0.15 ? 1 : 0}`).setRotation(this.calm ? 0 : (Math.sin(time / 620 + pos.x * 0.7 + pos.y * 0.3) + Math.sin(time / 270 + pos.x * 1.9)) * 0.045).setTint(c.dry >= dryLimit(s) - 1 && !isWet(s, pos.x, pos.y) ? 0xd8c890 : 0xffffff); }
     });
     this.hedge.forEach((h, i) => h?.setTexture(`front-${s.hedge[i] > HEDGE_MAX ? 'hoch' : 'kurz'}-${i}`));
     this.note.setVisible(s.note !== null);
@@ -120,7 +120,7 @@ export class Garten extends Phaser.Scene {
     if (use?.at) this.marks.lineStyle(1, 0xffe37a, 0.9).strokeRect(use.at.x * T + 1.5, use.at.y * T + 1.5, T - 3, T - 3);
     const doing = [a, use].find(o => o?.key === s.work.key);
     if (doing?.time && s.work.t > 0) bar(p.x, p.y - 1.7, s.work.t / doing.time, 0xffe37a);
-    if (s.suspicion > 0) bar(h.x, h.y - 2.6, s.suspicion / CATCH, 0xff5a42);
+    if (s.suspicion > 0) bar(h.x, h.y - 2.6, s.suspicion / catchTime(s), 0xff5a42);
     this.light.setFillStyle(0x141c4a, Math.max(0, Math.min(0.5, (s.minute - 1140) / 360)));
   }
 

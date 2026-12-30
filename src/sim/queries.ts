@@ -1,13 +1,20 @@
 /** Fragen an den Spielstand. Ändert nichts. */
 import { BUILDS, PLANTS, type BuildId, type PlantId, type UpgradeId } from './data';
 import { monthOf } from './garden';
-import { CAN, END, GOALS, GOALS_NEEDED, REST, type Check, type View } from './state';
+import { CAN, CATCH, DAYS, END, GOALS, GOALS_NEEDED, REST, type Check, type View } from './state';
 import { HEDGE_MAX } from './world';
 
 export const maxHedge = (s: View) => Math.max(...s.hedge);
 export const cropArea = (s: View) => s.cells.filter(c => (c.plant && !PLANTS[c.plant].flower) || (c.harvested !== null && s.day - c.harvested <= 2)).length;
 export const resting = (s: View) => s.minute >= REST[0] && s.minute < REST[1];
 export const has = (s: View, u: UpgradeId) => s.owned.includes(u);
+/** Sekunden, die Horst hinsehen muss, bis er etwas aufschreibt. */
+export const catchTime = (s: View) => (has(s, 'nadel') ? CATCH * 2 : CATCH);
+/** Gewinn je Feld und Woche bei guter Pflege, ohne Nachbarn, Kompost und Werkzeug. Mehrfach Tragendes bis Saisonende gerechnet. */
+export function weeklyProfit(id: PlantId): number {
+  const p = PLANTS[id], more = p.again ? Math.floor((DAYS - p.sow[0][0] - p.ripe) / p.again) : 0;
+  return (Math.max(1, Math.round(p.price * 1.3)) * (1 + more) - p.cost) / (p.ripe + more * (p.again ?? 0));
+}
 export const canMax = (s: View) => (has(s, 'kanne') ? CAN * 2 : CAN);
 /** Die Werkbank bleibt, und eine Wasserstelle braucht der Garten immer. */
 export const fixed = (s: View, c: View['cells'][number]) => c.ground === 'werkbank' || (c.ground === 'tonne' && s.cells.filter(n => n.ground === 'tonne').length < 2);
