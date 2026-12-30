@@ -50,6 +50,9 @@ export function factors(s: View, x: number, y: number, id: PlantId): Factor[] {
 export const growth = (f: Factor[]) => f.reduce((a, b) => a * b.grow, 1);
 export const harvestValue = (s: View, x: number, y: number, id: PlantId) => Math.max(1, Math.round(factors(s, x, y, id).reduce((a, b) => a * b.yield, PLANTS[id].price)));
 
+/** Regnet es heute auf diese Kachel? Im Gewächshaus bleibt es trocken. */
+export const rainedOn = (s: View, x: number, y: number) => s.weather[s.day - 1] === 'regen' && !houseAt(s, x, y);
+
 /** Eine Nacht im Garten. */
 export function night(s: State, weather: string, random: () => number) {
   const n = { frozen: 0, dried: 0, weeds: 0, ripe: 0 };

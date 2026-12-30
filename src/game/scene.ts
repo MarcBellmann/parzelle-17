@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
+import { rainedOn, CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
 import { T, makeArt } from './art';
 
 const GROUND: Record<Ground, string> = { wild: 'wild0', gras: 'gras1', beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen', tonne: 'platte', kompost: 'gras0', grill: 'platte', feuer: 'platte', werkbank: 'platte' };
@@ -12,6 +12,7 @@ export class Garten extends Phaser.Scene {
   private me!: Phaser.GameObjects.Image; private horst!: Phaser.GameObjects.Image; private note!: Phaser.GameObjects.Image;
   private guests: Phaser.GameObjects.Image[] = []; private flame!: Phaser.GameObjects.Image; private glow!: Phaser.GameObjects.Graphics;
   private view!: Phaser.GameObjects.Graphics; private marks!: Phaser.GameObjects.Graphics; private light!: Phaser.GameObjects.Rectangle;
+  private rain!: Phaser.GameObjects.Graphics;
   private alert!: Phaser.GameObjects.Text;
   constructor(private getState: () => View, private tick: (dt: number) => void, private onPlan: (x: number, y: number, first: boolean) => void) { super('garten'); }
 
@@ -42,6 +43,7 @@ export class Garten extends Phaser.Scene {
     this.alert = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '16px', fontStyle: 'bold', color: '#fff', stroke: '#a5321f', strokeThickness: 4, resolution: 3 }).setOrigin(0.5, 1).setDepth(950);
     this.glass = this.add.graphics().setDepth(780); this.draft = this.add.graphics().setDepth(790);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.point(p, true)); this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) this.point(p, false); });
+    this.rain = this.add.graphics().setDepth(805);
     this.light = this.add.rectangle(0, 0, COLS * T, ROWS * T, 0xff9a4a, 0).setOrigin(0).setDepth(800);
   }
 
@@ -56,7 +58,7 @@ export class Garten extends Phaser.Scene {
     s.cells.forEach((c, i) => {
       const pos = cellPos(i); if (!inBuild(pos.x, pos.y)) { if (this.fields[i].soil.visible) Object.values(this.fields[i]).forEach(o => o.setVisible(false)); return; }
       const f = this.fields[i];
-      f.soil.setTexture(c.ground === 'beet' && c.wet ? 'beet-nass' : c.ground === 'wild' && !((i * 5) % 3) ? 'wild1' : GROUND[c.ground]);
+      f.soil.setTexture(c.ground === 'beet' && (c.wet || rainedOn(s, pos.x, pos.y)) ? 'beet-nass' : c.ground === 'wild' && !((i * 5) % 3) ? 'wild1' : GROUND[c.ground]);
       f.steps.setVisible(c.ground === 'beet' && c.trampled >= TRAMPLED);
       f.thing.setVisible(!!THING[c.ground]).setTexture(THING[c.ground] ?? 'tonne');
       f.plan.setVisible(!!c.plan); if (c.plan) f.plan.setTexture(THING[c.plan] ?? GROUND[c.plan]).setTint(0x9fc4ff);
@@ -86,6 +88,12 @@ export class Garten extends Phaser.Scene {
       for (const [r, a] of [[70, 0.07], [46, 0.1], [24, 0.14]]) this.glow.fillStyle(0xff8a2c, a * k).fillCircle(x, y - 4, r + flick);
     }
     if (grill) for (let i = 0; i < 5; i++) { const q = ((time / 1800 + i / 5) % 1); this.glow.fillStyle(0xd8d8d0, 0.2 * (1 - q)).fillCircle((grill.x + 0.5) * T + Math.sin(q * 5 + i) * 5, (grill.y + 0.1) * T - q * 34, 2 + q * 6); }
+
+    this.rain.clear();
+    if (s.weather[s.day - 1] === 'regen') {
+      this.rain.lineStyle(1, 0xd6ecff, 0.55);
+      for (let i = 0; i < 110; i++) { const y = ((i * 53 + time * 0.22) % (ROWS * T + 12)) - 12, x = (i * 97 + Math.floor((i * 53 + time * 0.22) / (ROWS * T + 12)) * 31) % (COLS * T); this.rain.lineBetween(x, y, x - 1, y + 5); }
+    }
 
     // Blickfeld: genau die Strahlen, mit denen auch die Regeln rechnen
     this.view.clear();

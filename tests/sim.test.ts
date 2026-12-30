@@ -40,6 +40,11 @@ describe('Garten', () => {
     expect(c.plant).toBe('tomate'); expect(c.age).toBe(8);
   });
   test('Ernten jätet auch', () => { const s = fresh(); const c = sow(s, 9, 6, 'salat'); c.weed = true; face(s, 9, 6); s.tool = 'korb'; run(s, 0.85, { work: true }); expect(c).toMatchObject({ weed: false, plant: 'salat' }); });
+  test('bei Regen ist im Freien schon gegossen, im Gewächshaus nicht', () => {
+    const s = fresh(4); s.weather.fill('mild'); s.weather[4] = 'regen'; s.houses.push({ x: 14, y: 5, size: 2, built: true }); const out = sow(s, 9, 6, 'salat'), house = sow(s, 14, 6, 'salat'); endDay(s); s.cards = [];
+    expect([out.wet, house.wet]).toEqual([true, false]); s.tool = 'kanne'; face(s, 9, 6); expect(action(s)).toBeNull(); face(s, 14, 6); expect(action(s)?.what).toEqual({ do: 'giessen' });
+    s.tool = 'saat'; face(s, 11, 6); run(s, 0.05); run(s, 0.65, { work: true }); expect(cell(s, 11, 6)).toMatchObject({ plant: 'radieschen', wet: true });
+  });
   test('drei trockene Tage töten, zwei nicht', () => {
     const s = fresh(); s.weather.fill('mild'); const c = sow(s, 9, 6, 'moehre');
     endDay(s); endDay(s); expect(c.plant).toBe('moehre'); endDay(s); expect(c.plant).toBeNull();

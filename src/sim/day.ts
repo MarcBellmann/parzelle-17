@@ -1,9 +1,10 @@
 /** Feierabend und die Nacht. */
 import { info } from './cards';
-import { blooming, monthOf, night } from './garden';
+import { rainedOn, blooming, monthOf, night } from './garden';
 import { inspect } from './horst';
 import { canMax, checks, cropArea, has } from './queries';
 import { DAYS, GIFT, GOALS, HOME, STAGES, START, addPeace, random, type Report, type State } from './state';
+import { cellPos } from './world';
 
 /** Zentimeter je Woche, März bis Oktober. Im Mai und Juni treibt eine Hecke am stärksten, Regen legt noch einen drauf. */
 const HEDGE_GROWTH = [1, 2, 3, 3, 2, 2, 1, 1];
@@ -40,6 +41,7 @@ export function endDay(s: State) {
   if (s.day === 9) s.cards.push(info({ id: 'eisheilige' }));
   if (typeof s.permit === 'number' && s.day >= s.permit) { s.permit = 'da'; s.cards.push(info({ id: 'genehmigt' })); }
   Object.assign(s, { minute: START, can: canMax(s), suspicion: 0, distractedUntil: 0, noiseUntil: 0, chatted: false, party: null, guests: [], grilled: false, noiseCaught: false, inspections: 0, noisy: false, locked: true });
+  s.cells.forEach((c, i) => { const { x, y } = cellPos(i); if (c.plant && rainedOn(s, x, y)) c.wet = true; }); // Regen gießt schon morgens
   if (has(s, 'computer')) for (const c of s.cells) if (c.plant) c.wet = true;
   s.player = { x: 12.5, y: 11.4, fx: 0, fy: -1, duck: false, moving: false };
   s.horst = { ...HOME, angle: -Math.PI / 2, moving: false };
