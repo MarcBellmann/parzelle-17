@@ -25,7 +25,7 @@ export class Garten extends Phaser.Scene {
       if (t === 'zaun') at(x, y, 'zaun', (y + 1) * 10);
       else at(x, y, t === 'weg' ? 'weg' : t === 'nachbar' ? 'nachbar' : `gras${(x * 3 + y * 5) % 3}`);
     }
-    stand(6, 4, 'laube'); stand(6.1, 5.95, 'zwerg'); stand(1, 4, 'laube2'); stand(22, 4, 'laube2');
+    stand(6, 4, 'laube'); stand(6.05, 5.95, 'zwerg'); stand(1, 4, 'laube2'); stand(22, 4, 'laube2');
     for (let i = 0; i < 9; i++) { at(1 + (i % 3), 5 + Math.floor(i / 3), 'beet', 1); at(1 + (i % 3), 4.9 + Math.floor(i / 3), 'kartoffel1', 2); }
     for (let i = 0; i < 20; i++) { at(21 + (i % 5), 5 + Math.floor(i / 5), 'beet', 1); at(21 + (i % 5), 4.9 + Math.floor(i / 5), i % 2 ? 'kartoffel2' : 'radieschen1', 2); }
     this.getState().cells.forEach((_, i) => {
