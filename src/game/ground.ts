@@ -1,13 +1,16 @@
-import { COLS, ROWS, rainedOn, tileAt, type View } from '../sim';
+import { COLS, PLOTS, ROWS, rainedOn, tileAt, type View } from '../sim';
 import { Pix, clamp, hash, noise, ramp } from './pix';
 import { GRASS, seasonOf } from './seasons';
 
 const T = 16, W = COLS * T, H = ROWS * T;
 const SOIL = ramp('#543722', '#6b4730', '#80583c', '#966b4b'), WET = ramp('#38241a', '#472e20', '#573a29', '#674733'), SAND = ramp('#ab966b', '#bfab7f', '#cfbd92', '#dfd0a8'), STONE = ramp('#8f8674', '#aba18c', '#c1b8a2', '#d5cdb9'), BARK = ramp('#7d4a2a', '#a4683d', '#bf8453', '#dba878');
 type Mat = 'gras' | 'wild' | 'blumen' | 'beet' | 'nass' | 'sand' | 'stein' | 'rinde';
+/** Vom Tor am Beet vorbei zur Laube. */
+const neighbourPath = (x: number, y: number) => (x < 5 ? (x === PLOTS.horst.gate && y >= 8) || (x === 4 && y >= 4 && y <= 8) || (y === 4 && x >= 1) : (x === PLOTS.yildiz.gate && y >= 4) || (y === 4 && x <= 23));
 function material(s: View, x: number, y: number): Mat {
-  const t = tileAt(x, y); if (t === 'weg' || (t === 'tor')) return 'sand';
-  if (t === 'nachbar') return (x < 4 && x > 0 && y > 4 && y < 8) || (x > 20 && y > 4 && y < 9) ? 'beet' : 'gras';
+  const t = tileAt(x, y); if (t === 'weg' || t === 'tor' || t === 'nachbartor') return 'sand';
+  if (t === 'nachbarbeet') return 'beet';
+  if (t === 'nachbar') return neighbourPath(x, y) ? 'stein' : 'gras';
   if (t !== 'bau') return 'gras';
   const g = s.cells[(y - 1) * 14 + x - 6].ground;
   return g === 'beet' ? (s.cells[(y - 1) * 14 + x - 6].wet || rainedOn(s, x, y) ? 'nass' : 'beet') : g === 'mulch' ? 'rinde' : g === 'weg' || g === 'tonne' || g === 'grill' || g === 'feuer' || g === 'werkbank' ? 'stein' : g === 'wild' ? 'wild' : g === 'blumen' ? 'blumen' : 'gras';

@@ -40,7 +40,7 @@ export function endDay(s: State) {
   if (s.day === 4) s.cards.push(info({ id: 'tag4' }));
   if (s.day === 9) s.cards.push(info({ id: 'eisheilige' }));
   if (typeof s.permit === 'number' && s.day >= s.permit) { s.permit = 'da'; s.cards.push(info({ id: 'genehmigt' })); }
-  Object.assign(s, { minute: START, can: canMax(s), suspicion: 0, distractedUntil: 0, noiseUntil: 0, chatted: false, party: null, guests: [], grilled: false, noiseCaught: false, inspections: 0, noisy: false, locked: true });
+  Object.assign(s, { minute: START, can: canMax(s), suspicion: 0, distractedUntil: 0, noiseUntil: 0, chatted: false, visited: false, party: null, guests: [], grilled: false, noiseCaught: false, inspections: 0, noisy: false, locked: true });
   s.cells.forEach((c, i) => { const { x, y } = cellPos(i); if (c.plant && rainedOn(s, x, y)) c.wet = true; }); // Regen gießt schon morgens
   if (has(s, 'computer')) for (const c of s.cells) if (c.plant) c.wet = true;
   s.player = { x: 12.5, y: 11.4, fx: 0, fy: -1, duck: false, moving: false };

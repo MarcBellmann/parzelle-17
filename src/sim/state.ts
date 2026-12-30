@@ -22,7 +22,7 @@ export interface State {
   tool: Tool; seedKind: PlantId; motor: boolean; akku: boolean; owned: UpgradeId[]; can: number; basket: number; money: number; peace: number;
   cells: Cell[]; houses: House[]; permit: 'keine' | 'da' | number; best: number[]; stage: number; free: BuildId[]; build: BuildId; bouquets: number; party: Party | null; guests: Guest[]; grilled: boolean; hedge: number[]; weather: Weather[];
   horst: { x: number; y: number; angle: number; moving: boolean };
-  suspicion: number; distractedUntil: number; chatted: boolean; noiseUntil: number; noiseX: number; noiseY: number;
+  suspicion: number; distractedUntil: number; chatted: boolean; visited: boolean; noiseUntil: number; noiseX: number; noiseY: number;
   inspections: number; note: number | null; noiseCaught: boolean; file: number; warnings: number;
   work: { key: string; t: number }; noisy: boolean; locked: boolean; cards: Card[]; over: 'vorstand' | 'pacht' | 'kuendigung' | null;
 }
@@ -46,7 +46,7 @@ export function newGame(seed: number, tempo = 8): State {
     houses: [], permit: 'keine', best: GOALS.map(() => 0), stage: 0, free: [], build: 'beet', bouquets: 0, party: null, guests: [], grilled: false,
     hedge: Array.from({ length: HEDGE.w }, () => 0), weather: [],
     horst: { ...HOME, angle: -Math.PI / 2, moving: false },
-    suspicion: 0, distractedUntil: 0, chatted: false, noiseUntil: 0, noiseX: 0, noiseY: 0,
+    suspicion: 0, distractedUntil: 0, chatted: false, visited: false, noiseUntil: 0, noiseX: 0, noiseY: 0,
     inspections: 0, note: null, noiseCaught: false, file: 0, warnings: 0,
     work: { key: '', t: 0 }, noisy: false, locked: false, cards: [info({ id: 'tag1' })], over: null,
   };
@@ -73,6 +73,7 @@ export function load(text: string | null): State | null {
     const s = JSON.parse(text ?? '') as State;
     if ((s?.v as number) === 4) Object.assign(s, { v: 5, cards: [] }); // Version 4 speicherte Briefe als Text: Garten behalten, Briefe verwerfen
     if ((s?.tool as string) === 'hand') s.tool = 'korb'; // Die Hand gibt es nicht mehr, Ernten und Jäten sind eins
+    if (s) s.visited ??= false; // Besuche bei Frau Yıldız kamen später dazu
     const ok = s?.v === 5 && Array.isArray(s.owned) && s.best?.length === 7 && s.cells?.length === BUILD.w * BUILD.h && Array.isArray(s.houses) && s.hedge?.length === HEDGE.w && s.weather?.length === DAYS
       && Array.isArray(s.cards) && !!s.player && !!s.horst && [s.day, s.minute, s.money, s.tempo, s.seed].every(Number.isFinite) && !s.over;
     return ok ? s : null;

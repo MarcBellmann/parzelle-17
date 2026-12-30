@@ -21,7 +21,7 @@ export function actionText(w: What): string {
     case 'antragFragen': return 'Nach dem Antrag fragen';
     case 'hausAbbauen': return 'Gewächshaus abbauen';
     case 'feierabend': return 'Feierabend machen';
-    case 'reden': return 'Mit Horst reden';
+    case 'reden': return w.who === 'horst' ? 'Mit Horst reden' : 'Mit Frau Yıldız reden';
     case 'anlegen': return `${BUILD_TEXT[w.build].name} anlegen${price(w.cost)}`;
     case 'haus': return BUILD_TEXT[w.build].name + price(w.cost);
     case 'geplantesHaus': return `${BUILD_TEXT[w.build].name} bauen${price(w.cost)}`;

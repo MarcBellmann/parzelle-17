@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
+import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, PLOTS, ROWS, yildizAt, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
 import { T, makeArt, put } from './art';
 import { Ground as Soil } from './ground';
 import { hedges } from './hedges';
@@ -34,14 +34,13 @@ export class Garten extends Phaser.Scene {
     }
     const o = 1 / 16; // Umrandete Bilder sind links einen Bildpunkt breiter
     stand(6 - o, 4, 'laube'); stand(6.05 - o, 5.95, 'zwerg'); stand(1 - o, 4, 'laube2'); stand(22 - o, 4, 'laube2');
-    for (let i = 0; i < 9; i++) this.crops.push({ img: stand(1 + (i % 3) - o, 5.95 + Math.floor(i / 3), 'kartoffel-0'), plot: 'horst', i });
-    for (let i = 0; i < 20; i++) this.crops.push({ img: stand(21 + (i % 5) - o, 5.95 + Math.floor(i / 5), 'kartoffel-0'), plot: 'yildiz', i });
+    for (const plot of ['horst', 'yildiz'] as const) { const b = PLOTS[plot].beds; for (let i = 0; i < b.w * b.h; i++) this.crops.push({ img: stand(b.x + (i % b.w) - o, 5.95 + Math.floor(i / b.w), 'kartoffel-0'), plot, i: i + Math.floor(i / b.w) }); }
     this.getState().cells.forEach((_, i) => {
       const { x, y } = cellPos(i);
-      this.fields.push({ steps: at(x, y, 'spuren', 2).setAlpha(0.7), plant: this.add.image((x + 0.5) * T, y * T + 17, 'kartoffel-0').setOrigin(0.5, 1).setDepth((y + 1) * 10 - 1), weed: at(x, y, 'unkraut', 4), thing: stand(x, y + 1, 'tonne').setOrigin(0.5, 1), plan: at(x, y, 'beet', 6).setAlpha(0.6) });
+      this.fields.push({ steps: at(x, y, 'spuren', 2).setAlpha(0.7), plant: this.add.image((x + 0.5) * T, y * T + 17, 'kartoffel-0').setOrigin(0.5, 1).setDepth((y + 1) * 10 - 1), weed: this.add.image((x + 0.5) * T, (y + 1) * T + 1, 'unkraut').setOrigin(0.5, 1).setDepth((y + 1) * 10 - 0.5), thing: stand(x, y + 1, 'tonne').setOrigin(0.5, 1), plan: at(x, y, 'beet', 6).setAlpha(0.6) });
     });
     for (let i = 0; i < HEDGE.w; i++) this.hedge.push(HEDGE.x + i === GATE_X ? null : stand(HEDGE.x + i, HEDGE.y + 1, `front-hoch-${i}`));
-    stand(GATE_X, HEDGE.y + 1, 'tor');
+    for (const x of [GATE_X, PLOTS.horst.gate, PLOTS.yildiz.gate]) stand(x, HEDGE.y + 1, 'tor');
     this.note = stand(GATE_X + 0.3, HEDGE.y + 0.8, 'zettel').setDepth(131);
     this.view = this.add.graphics().setDepth(5); this.marks = this.add.graphics().setDepth(900);
     this.me = this.add.image(0, 0, 'ich-v0').setOrigin(0.5, 0.95); this.horst = this.add.image(0, 0, 'horst-v0').setOrigin(0.5, 0.95);
@@ -69,7 +68,7 @@ export class Garten extends Phaser.Scene {
       f.steps.setVisible(c.ground === 'beet' && c.trampled >= TRAMPLED);
       f.thing.setVisible(!!THING[c.ground]).setTexture(THING[c.ground] ?? 'tonne').setX((pos.x + 0.5) * T);
       f.plan.setVisible(!!c.plan); if (c.plan) f.plan.setTexture(THING[c.plan] ?? GHOST[c.plan] ?? 'gras').setTint(0x9fc4ff);
-      f.weed.setVisible(c.weed); f.plant.setVisible(!!c.plant);
+      f.weed.setVisible(c.weed).setFlipX(i % 2 === 0); f.plant.setVisible(!!c.plant);
       if (c.plant) { const g = c.age / PLANTS[c.plant].ripe; f.plant.setTexture(`${c.plant}-${g >= 1 ? 4 : g >= 0.7 ? 3 : g >= 0.4 ? 2 : g >= 0.15 ? 1 : 0}`).setRotation(this.calm ? 0 : (Math.sin(time / 620 + pos.x * 0.7 + pos.y * 0.3) + Math.sin(time / 270 + pos.x * 1.9)) * 0.045).setTint(c.dry >= 2 && !c.wet ? 0xd8c890 : 0xffffff); }
     });
     this.hedge.forEach((h, i) => h?.setTexture(`front-${s.hedge[i] > HEDGE_MAX ? 'hoch' : 'kurz'}-${i}`));
@@ -85,7 +84,7 @@ export class Garten extends Phaser.Scene {
     if (s.work.t > 0) this.me.y += Math.sin(time / 50);
     pose(this.horst, 'horst', h.x, h.y, Math.cos(h.angle), Math.sin(h.angle), h.moving);
 
-    this.guests.forEach((img, i) => { const g = s.guests[i]; img.setVisible(!!g); if (g) pose(img, g.who, g.x, g.y, s.party!.x + 0.5 - g.x, s.party!.y + 0.5 - g.y, g.moving); });
+    this.guests.forEach((img, i) => { const g = s.guests[i], home = i === 0 ? yildizAt(s) : null; img.setVisible(!!g || !!home); if (home) pose(img, 'yildiz', home.x, home.y, home.dx, home.dy, home.moving); if (g) pose(img, g.who, g.x, g.y, s.party!.x + 0.5 - g.x, s.party!.y + 0.5 - g.y, g.moving); });
     const fire = s.party?.kind === 'feuer' ? s.party : null, grill = s.party?.kind === 'grill' ? s.party : null;
     this.flame.setVisible(!!fire); this.glow.clear();
     if (fire) {

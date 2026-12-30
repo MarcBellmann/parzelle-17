@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { PLANT_IDS } from '../sim';
-import { LOOKS, house, person, plant } from './figures';
+import { LOOKS, house, person, plant, weeds } from './figures';
 import { Pix, ramp, rgb } from './pix';
 /** Einfache Dinge und Symbole entstehen aus Rechtecken: [Farbe, x, y, Breite, Höhe]. */
 type R = [string, number, number, number, number];
@@ -14,6 +14,7 @@ function all() {
   sprites((key, w, h, rects) => { const p = new Pix(w, h); for (const [c, x, y, a, b] of rects) p.rect(x, y, a, b, rgb(c)); m.set(key, SOLID.includes(key) ? p.pad().volume().outline([40, 28, 22], 200) : p); });
   for (const id of PLANT_IDS) for (let g = 0; g < 5; g++) m.set(`${id}-${g}`, plant(id, g));
   for (const [k, look] of Object.entries(LOOKS)) for (const d of ['v', 'h', 's'] as const) for (let f = 0; f < 4; f++) m.set(`${k}-${d}${f}`, person(look, d, f));
+  m.set('unkraut', weeds());
   m.set('laube', house(66, 60, ramp('#6a3f22', '#8f5c35', '#a97145', '#c08a5a'), ramp('#6e2219', '#963427', '#b34838', '#cc6450'), true));
   m.set('laube2', house(50, 46, ramp('#4c5b66', '#697c88', '#8196a2', '#a3b5be'), ramp('#2c353b', '#3f4a52', '#53616a', '#6d7c85'), false));
   return m;
@@ -73,5 +74,5 @@ function sprites(tex: Tex) {
   tex('i-kalender', 16, 16, [['#fbfaf3', 2, 3, 12, 11], ['#a5321f', 2, 3, 12, 3], ['#22301f', 4, 1, 1, 3], ['#22301f', 11, 1, 1, 3], ...[0, 1, 2, 3, 4, 5].map((i): R => [i % 4 ? '#aab89c' : '#4f8f45', 4 + (i % 3) * 3, 8 + Math.floor(i / 3) * 3, 2, 2])]);
   for (const n of [2, 3]) tex(`haus${n}`, 16, 16, [['#cfe9ef', 1, 4, 14, 11], ['#f7fbf9', 1, 3, 14, 1], ['#7fa9b5', 1, 14, 14, 1], ...Array.from({ length: n + 1 }, (_, i): R => ['#7fa9b5', 1 + Math.round((i * 13) / n), 4, 1, 10]), ['#7fa9b5', 1, 8, 14, 1], ['#62a64c', 4, 11, 3, 3], ['#62a64c', 9, 10, 3, 4]]);
   tex('entfernen', 16, 16, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((i): R[] => [['#a5321f', 3 + i, 3 + i, 2, 2], ['#a5321f', 12 - i, 3 + i, 2, 2]]));
-  tex('unkraut', 16, 16, [['#c5d44e', 1, 8, 2, 6], ['#9fb23a', 3, 10, 2, 4], ['#c5d44e', 12, 9, 2, 5], ['#f0c929', 1, 6, 3, 2], ['#f0c929', 12, 7, 3, 2]]);
+  
 }

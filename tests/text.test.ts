@@ -6,8 +6,8 @@ import { BUILD_TEXT, PLANT_NAMES, UPGRADE_TEXT, dateName, meters } from '../src/
 
 const report = { day: 4, month: 0, sold: 3, weather: 'frost', frozen: 1, dried: 0, weeds: 0, ripe: 2, praise: 1, area: 5, goalMet: true, checks: checks(newGame(1)), tomorrow: 'regen' } as const;
 const CARDS: Card[] = [
-  ...(['tag1', 'tag2', 'tag3', 'tag4', 'eisheilige', 'genehmigt', 'heckeGut', 'strauss', 'wurst', 'gemuese', 'mulch', 'bier', 'schonGeredet'] as const).map(id => info({ id })),
-  { id: 'heim', acts: ['ja', 'nein'] }, { id: 'antrag', acts: ['ja', 'nein'] }, horstCard(true, true), horstCard(false, false), grillCard(0), grillCard(9), fireCard(true), fireCard(false), workbenchCard(50, []), workbenchCard(0, UPGRADES.map(u => u.id)),
+  ...(['tag1', 'tag2', 'tag3', 'tag4', 'eisheilige', 'genehmigt', 'heckeGut', 'strauss', 'wurst', 'gemuese', 'mulch', 'bier', 'schonGeredet', 'yildizSchon'] as const).map(id => info({ id })),
+  { id: 'heim', acts: ['ja', 'nein'] }, { id: 'antrag', acts: ['ja', 'nein'] }, horstCard(true, true), horstCard(false, false), horstCard(true, true, true), ...Array.from({ length: 32 }, (_, d) => info({ id: 'yildiz', day: d + 1 })), grillCard(0), grillCard(9), fireCard(true), fireCard(false), workbenchCard(50, []), workbenchCard(0, UPGRADES.map(u => u.id)),
   info({ id: 'antragLaeuft', days: 1 }), info({ id: 'zettel', cm: 137 }), ...(['laerm', 'feuer'] as const).map(type => info({ id: 'vermerk', why: { type }, count: 2 })), info({ id: 'abmahnung', why: { type: 'hecke', over: 12 } }),
   ...[0, 1, 2, 3, 31].map(day => info({ id: 'feuerGeschichte', day })), ...[0, 1, 2, 3, 4, 5].map(stage => info({ id: 'etappe', stage })), info({ id: 'wetter', weather: null }), info({ id: 'feierabend', report: { ...report, checks: [...report.checks] } }),
 ];

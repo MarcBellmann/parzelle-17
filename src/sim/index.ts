@@ -12,7 +12,8 @@ export { TRAMPLED, cellAt, factors, houseAt, rainedOn, monthOf, shaded, timing, 
 export { type Act, type Card, type Offence } from './cards';
 export { type PlanNote } from './building';
 export { type Command } from './command';
-export { COLS, GATE_X, HEDGE, HEDGE_MAX, ROWS, cellPos, inBuild, tileAt } from './world';
+export { yildizAt } from './yildiz';
+export { COLS, GATE_X, PLOTS, HEDGE, HEDGE_MAX, ROWS, cellPos, inBuild, tileAt } from './world';
 
 // Ändern: nur für src/main.ts und src/storage.ts
 export { load, newGame, type State } from './state';

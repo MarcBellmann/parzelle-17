@@ -7,7 +7,7 @@ import { GATE_X, HEDGE, HEDGE_MAX, tileAt } from './world';
 function blocksView(s: View, x: number, y: number) {
   const tx = Math.floor(x), ty = Math.floor(y), t = tileAt(tx, ty);
   if (cellAt(s, tx, ty)?.ground === 'kompost') return true;
-  return t === 'zaun' || t === 'laube' || (t === 'hecke' && s.hedge[tx - HEDGE.x] > HEDGE_MAX);
+  return t === 'zaun' || t === 'laube' || t === 'nachbarlaube' || (t === 'hecke' && s.hedge[tx - HEDGE.x] > HEDGE_MAX);
 }
 /** Wie weit reicht der Blick von Horst in diese Richtung? */
 export function castRay(s: View, angle: number, max = VIEW.range) {

@@ -60,3 +60,12 @@ export function person(l: Look, dir: 'v' | 'h' | 's', f: number): Pix {
   else { p.rect(6, y - 1, 7, 4, hat); p.rect(6, y + 2, 7, 1, l.extra === 'horst' ? rgb('#3a452b') : rgb('#a5321f')); p.rect(2, y + 3, 15, 1, hat); p.rect(3, y + 4, 13, 1, [hat[0] * 0.72, hat[1] * 0.72, hat[2] * 0.72]); if (l.extra === 'horst' && dir !== 'h') p.line(12, y + 1, 14, y - 1, [240, 235, 220]); }
   return p.volume().outline([36, 24, 22], 220);
 }
+/** Unkraut: gezackte Rosetten, ein Löwenzahn und eine kleine Distel. Bleibt niedrig, damit man die Pflanze dahinter noch erkennt. */
+export function weeds(): Pix {
+  const p = new Pix(20, 13), B = 11, leaf = ramp('#5d7a16', '#93b01f', '#c3d62f', '#e6f06a');
+  for (const [x, w] of [[5, 5], [14, 5]]) for (const d of [-1, 1]) for (let i = 0; i <= w; i++) { const y = B - Math.round(Math.sin((i / w) * 2.5) * 4); p.set(x + d * i, y, leaf[2]); p.set(x + d * i, y + 1, leaf[i % 2 ? 0 : 1]); if (i % 2) p.set(x + d * i, y - 1, leaf[3]); }
+  p.line(5, B, 5, 5, leaf[0]); p.rect(4, 3, 3, 2, rgb('#ffd21f')); p.set(5, 2, rgb('#fff3a0'));
+  p.line(14, B, 14, 4, leaf[0]); for (const y of [9, 6]) { p.set(13, y, leaf[2]); p.set(12, y - 1, leaf[3]); p.set(15, y - 1, leaf[2]); p.set(16, y - 2, leaf[3]); }
+  p.rect(13, 2, 3, 2, rgb('#a63fb0')); p.set(13, 1, rgb('#d77ae0')); p.set(15, 1, rgb('#d77ae0'));
+  return p.outline([36, 40, 14], 235);
+}

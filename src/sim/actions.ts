@@ -4,8 +4,9 @@ import { fireCard, grillCard, horstCard, info, workbenchCard } from './cards';
 import { BUILDS, PLANTS, type BuildId, type PlantId } from './data';
 import { rainedOn, TRAMPLED, cellAt, clear, harvestValue, houseAt, timing } from './garden';
 import { buildCost, canMax, fireBan, fixed, has, resting, seedCost, shears, type Shears } from './queries';
-import { BLOCKING, FIRE_COST, FIRE_FROM, clamp, type State, type View } from './state';
+import { BLOCKING, FIRE_COST, FIRE_FROM, addPeace, clamp, type State, type View } from './state';
 import { BUILD, HEDGE, tileAt } from './world';
+import { yildizAt } from './yildiz';
 
 const REACH = 1.3;
 const facing = (s: View) => ({ x: Math.floor(s.player.x + s.player.fx * 0.75), y: Math.floor(s.player.y + s.player.fy * 0.75) });
@@ -29,14 +30,15 @@ export function target(s: View) {
 const pay = (s: State, id: BuildId) => { s.money -= buildCost(s, id); const i = s.free.indexOf(id); if (i >= 0) s.free.splice(i, 1); };
 /** Was getan wird, als Daten. Die Beschriftung entsteht in src/text. */
 export type What =
-  | { do: 'grillen' | 'feuer' | 'werkbank' | 'roden' | 'rasen' | 'jaeten' | 'lockern' | 'giessen' | 'fuellen' | 'antrag' | 'antragFragen' | 'hausAbbauen' | 'feierabend' | 'reden' }
+  | { do: 'grillen' | 'feuer' | 'werkbank' | 'roden' | 'rasen' | 'jaeten' | 'lockern' | 'giessen' | 'fuellen' | 'antrag' | 'antragFragen' | 'hausAbbauen' | 'feierabend' }
+  | { do: 'reden'; who: 'horst' | 'yildiz' }
   | { do: 'anlegen' | 'haus' | 'geplantesHaus'; build: BuildId; cost: number }
   | { do: 'saeen'; plant: PlantId; cost: number } | { do: 'ernten' | 'herausnehmen'; plant: PlantId } | { do: 'schneiden'; shears: Shears };
 export interface Action { key: string; what: What; time: number; noisy?: boolean; once?: boolean; run: (s: State) => void }
 /** Darf man hier laufen? Tonne und Kompost stehen im Weg. */
 export const walkable = (s: View, x: number, y: number) => {
   const tx = Math.floor(x), ty = Math.floor(y), c = cellAt(s, tx, ty);
-  return c ? !BLOCKING.includes(c.ground) : ['tor', 'weg'].includes(tileAt(tx, ty));
+  return c ? !BLOCKING.includes(c.ground) : ['tor', 'weg', 'nachbar', 'nachbartor'].includes(tileAt(tx, ty));
 };
 /** Was kann das gewählte Werkzeug an dieser Kachel tun? Besseres Werkzeug ist schneller oder schafft drei Beete. */
 function tileAction(s: View, x: number, y: number): Action | null {
@@ -124,8 +126,12 @@ export function interaction(s: View): Interaction | null {
   const f = facing(s), p = s.player, seen = thing(s, f.x, f.y);
   if (seen) return { ...seen, at: f };
   const near = Math.hypot(s.horst.x - p.x, s.horst.y - p.y) < 2.6;
-  const talk: Interaction = { key: 'horst', what: { do: 'reden' }, time: 0, once: true, run: s => { s.cards.push(s.chatted ? info({ id: 'schonGeredet' }) : horstCard(s.money >= 2, s.bouquets > 0)); } };
+  const talk: Interaction = { key: 'horst', what: { do: 'reden', who: 'horst' }, time: 0, once: true, run: s => { s.cards.push(s.chatted ? info({ id: 'schonGeredet' }) : horstCard(s.money >= 2, s.bouquets > 0, s.horst.x < 5 && s.horst.y < 12)); } };
   if (near && !s.chatted) return talk;
+  const y = yildizAt(s);
+  if (y && p.x > 20 && Math.hypot(y.x - p.x, y.y - p.y) < 3) return { key: 'yildiz', what: { do: 'reden', who: 'yildiz' }, time: 0, once: true, run: s => {
+    s.cards.push(s.visited ? info({ id: 'yildizSchon' }) : info({ id: 'yildiz', day: s.day })); if (!s.visited) { s.visited = true; addPeace(s, 2); }
+  } };
   if (tileAt(f.x, f.y) === 'tor') return { key: 'tor', what: { do: 'feierabend' }, time: 0, once: true, at: f, run: s => { s.cards.push({ id: 'heim', acts: ['ja', 'nein'] }); } };
   let best: Interaction | null = null, d = REACH;
   for (let y = Math.floor(p.y) - 2; y <= Math.floor(p.y) + 2; y++) for (let x = Math.floor(p.x) - 2; x <= Math.floor(p.x) + 2; x++) {

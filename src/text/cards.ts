@@ -16,6 +16,17 @@ const STAGES: Page[] = ([
     ['brief', VEREIN, 'Ein Drittel', 'Sie bewirtschaften ein volles Drittel. Beiliegend 25 € und eine Urkunde. Die Urkunde ist nach Gebrauch zurückzugeben.', 'Urkunde ansehen'],
   ] as [Page['kind'], string, string, string, string][]).map(p => page(...p));
 
+/** Tipps beim Besuch, je Monat zwei. Sie müssen zu den Pflanzendaten in src/sim/data.ts passen. */
+const YILDIZ: [string, string][] = [
+  ['„Im März? Radieschen, Spinat, Zwiebeln. Die halten Kälte aus. Tomaten halten nur Reden aus.“', '„Setz Möhren neben Zwiebeln. Die passen aufeinander auf. Wie mein Mann und ich, nur leiser.“'],
+  ['„Jetzt kommen die Kartoffeln in die Erde. Horst macht das auch, aber mit Wasserwaage.“', '„Unten an der Hecke ist Schatten. Salat mag das, Radieschen auch. Alles andere schmollt.“'],
+  ['„Nach den Eisheiligen darf alles raus. Vorher schläft bei mir die Tomate im Wohnzimmer. Auf dem Sessel.“', '„Bohnen neben Gurken, das ist Liebe. Bohnen neben Zwiebeln, das ist Eigentümerversammlung.“'],
+  ['„Gurken und Zucchini brauchen Bienen. Pflanz Blumen in die Nähe, dann kommen sie von allein.“', '„Tee? Setz dich. Unkraut läuft nicht weg. Leider.“'],
+  ['„Bei Hitze zählt ein Tag für zwei. Lieber einmal mehr gießen als einmal zu spät.“', '„Zucchini musst du dauernd ernten. Dreh dich einmal um, und du hast ein Kanu.“'],
+  ['„Jetzt kannst du noch einmal Spinat säen. Der mag den Herbst. Einer muss ja.“', '„Nicht zweimal hintereinander dieselbe Familie ins selbe Beet. Das gibt Ärger, frag meine Schwägerin.“'],
+  ['„Säen lohnt sich kaum noch. Jetzt wird geerntet, gekocht und verschenkt. In der Reihenfolge.“', '„Riechst du das? So riecht September. Horst sagt, das ist mein Kompost.“'],
+  ['„Ernte alles, bevor es friert. Kürbis verzeiht viel, aber das nicht.“', '„Ein ganzes Jahr hast du geschafft! Dein Vorgänger ist im Juli weggezogen. Nachts.“'],
+];
 function offence(o: Offence): string {
   if (o.type === 'hecke') return `bei Ihrer Hecke wurde nach Ablauf der Frist erneut eine Überhöhe von ${o.over} cm festgestellt. Es herrschte Windstille.`;
   if (o.type === 'laerm') return 'Sie haben während der Mittagsruhe eine motorbetriebene Heckenschere geführt. Der Zeuge H. gibt an, er habe „fast geschlafen“.';
@@ -29,7 +40,7 @@ export function cardText(c: Card): Page {
   switch (c.id) {
     case 'tag1': return page('brief', VEREIN, 'Überlassung der Parzelle 17 auf Probe',
     'Sehr geehrtes Neumitglied,\n\nmindestens ein Drittel der Pflanzfläche ist mit Gemüse zu bebauen. Nach Abzug von Laube, Hof und einer Fläche, über die wir nicht sprechen, sind das 37 Felder. Ihr Vorgänger hatte 36.\n\nNeulingen gewähren wir ein Aufbaujahr: Im März genügen 4 Felder, danach wird es jeden Monat etwas mehr. Fangen Sie klein an, aber pflegen Sie es.\n\nBeginnen Sie mit Hacke (1) und Saatgut (3). Was wann gesät wird, steht im Gartenkalender (K). Lassen Sie sich Zeit. Der Vorstand tut das auch.\n\nMit Gartenfreundesgruß\nDer Vorstand\n\nPS: Laufen mit Pfeiltasten oder WASD. Zum Arbeiten E gedrückt halten, mit F benutzt du Dinge und sprichst Leute an. Alles Weitere unter Esc.', 'Ärmel hochkrempeln');
-    case 'tag2': return page('gespraech', 'Frau Yıldız, Parzelle 18', 'Durst', '„Schön geworden! Aber gießen musst du schon. Die Tonne steht auf dem Hof vor der Laube, da machst du die Kanne voll. Jeden zweiten Tag reicht, aber drei trockene, und alles ist hin. Frag nicht, woher ich das weiß. Ich weiß es von deinem Vorgänger.“', 'Danke, Frau Yıldız');
+    case 'tag2': return page('gespraech', 'Frau Yıldız, Parzelle 18', 'Durst', '„Schön geworden! Aber gießen musst du schon. Die Tonne steht auf dem Hof vor der Laube, da machst du die Kanne voll. Jeden zweiten Tag reicht, aber drei trockene, und alles ist hin. Frag nicht, woher ich das weiß. Ich weiß es von deinem Vorgänger.\n\nUnd komm mal rüber, wenn du Zeit hast. Mein Tor ist gleich rechts am Weg, das ist immer offen.“', 'Danke, Frau Yıldız');
     case 'tag3': return page('gespraech', 'Frau Yıldız, Parzelle 18', 'Horst kommt',
     '„Heute kontrolliert Horst die Hecken, um 11 Uhr und um halb sechs. Erlaubt sind 1,25 m. Deine ist höher. Dafür sieht er so auch nicht rein.\n\nIn der Laube liegt noch eine Motorschere (bei den Werkzeugen, Taste 1). Die ist viermal so schnell. Aber zwischen 13 und 15 Uhr ist Mittagsruhe! Wenn er dich dabei drei Sekunden lang sieht, schreibt er es auf.“', 'Hecke im Blick behalten');
     case 'tag4': return page('gespraech', 'Jonas, Parzelle 19', 'Raumkonzept', '„Hey! Mit B kannst du alles selbst anlegen, einfach da, wo du stehst: Beete, Wege, sogar ein Gewächshaus. Lass Wege dazwischen, wenn du auf den Beeten rumläufst, wird der Boden fest.\n\nUnd unten an der Hecke ist Schatten, da wächst nur Salat. Hab ich aus einem Podcast.“', 'Danke, Jonas');
@@ -51,7 +62,11 @@ export function cardText(c: Card): Page {
     case 'feuerGeschichte': return page('gespraech', 'Am Lagerfeuer', 'Es knistert', ['Horst erzählt vom großen Heckenstreit 1987. Es gab keine Sieger. Es gab auch keine Hecke mehr.', 'Jonas spielt Gitarre. Er kann drei Akkorde. Horst kennt zu allen dreien denselben Schlager.', 'Frau Yıldız verrät ihr Geheimnis für große Tomaten: „Ich rede mit ihnen.“ Horst nickt. „Ich mit den Kartoffeln.“ Stille.', 'Horst schaut lange ins Feuer. „Eigentlich“, sagt er, „ist es ganz schön hier.“ Alle tun so, als hätten sie nichts gehört.'][c.day % 4], 'Noch ein Scheit auflegen');
     case 'wetter': return page('gespraech', 'Horst', 'Das Knie', { mild: '„Morgen mild. Sagt das Knie.“', trocken: '„Morgen trocken. Gießen Sie, sag ich.“', regen: '„Morgen Regen. Das linke Knie irrt sich nie.“', hitze: '„Morgen Hitze. Da gieß ich zweimal. Und schau, wer’s nicht tut.“', frost: '„Morgen Nacht friert’s. Tomaten vor den Eisheiligen, das machen nur Zugezogene.“', x: '„Für morgen sagt das Knie nichts. Das ist kein gutes Zeichen.“' }[c.weather ?? 'x'], 'Bedächtig nicken');
     case 'etappe': return STAGES[c.stage];
-    case 'horst': return page('gespraech', 'Horst, über die Hecke', 'Plausch', '„Na. Auch schon da.“', ...answers(c.acts));
+    case 'horst': return c.home
+      ? page('gespraech', 'Horst, Parzelle 16', 'Besuch', '„Das Tor war zu.“\n\nEr schaut auf deine Schuhe. „Aber wenn Sie schon mal da sind.“', ...answers(c.acts))
+      : page('gespraech', 'Horst, über die Hecke', 'Plausch', '„Na. Auch schon da.“', ...answers(c.acts));
+    case 'yildiz': return page('gespraech', 'Frau Yıldız, Parzelle 18', 'Besuch', YILDIZ[Math.min(7, Math.floor((c.day - 1) / 4))][c.day % 2], 'Danke für den Tipp');
+    case 'yildizSchon': return page('gespraech', 'Frau Yıldız, Parzelle 18', 'Schon wieder da?', '„Ich freu mich ja, aber deine Beete gießen sich nicht von allein. Komm morgen wieder.“', 'Bis morgen');
     case 'grillen': return page('gespraech', 'Am Grill', 'Was kommt drauf?', 'Die Kohle glüht. Drei Parzellen weiter hebt jemand die Nase.', ...answers(c.acts));
     case 'feuer': return c.ban
       ? page('gespraech', 'An der Feuerschale', 'Waldbrandgefahr', 'Seit Tagen kein Regen. Am Vereinsheim hängt ein Schild: „Offenes Feuer verboten. Auch kleines. Auch gemütliches.“', 'Trotzdem anzünden (3 €)', 'Lieber nicht')
