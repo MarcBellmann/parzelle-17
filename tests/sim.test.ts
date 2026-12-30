@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { GOALS, PLANTS, PLANT_IDS, action, castRay, checks, choose, command, cropArea, factors, goalsMet, hidden, interaction, load, maxHedge, newGame, planAt, seedCost, shaded, step, target, timing, type PlantId, type State, type UpgradeId } from '../src/sim';
 import { fireCard, grillCard, horstCard, workbenchCard } from '../src/sim/cards';
+import { isWet } from '../src/sim/garden';
 import { endDay } from '../src/sim/day';
 import { sees } from '../src/sim/sight';
 import { CAN } from '../src/sim/state';
@@ -134,6 +135,11 @@ describe('Hof und Werkbank', () => {
   });
   test('vom Hof aus: Wasser holen und Werkbank öffnen', () => { const s = fresh(); s.can = 0; s.tool = 'kanne'; face(s, 9, 4); run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); face(s, 8, 4); run(s, 0.05); run(s, 0.1, { use: true }); expect(s.cards[0].id).toBe('werkbank'); });
   test('zu teuer heißt nicht wählbar', () => { const s = fresh(); buy(s, 'schlauch'); expect(s.owned).toEqual([]); expect(s.money).toBe(30); buy(s, 'kanne'); expect(s.owned).toEqual(['kanne']); expect(s.money).toBe(0); expect(s.can).toBe(CAN * 2); });
+  test('was der Regen nass hält, lässt sich nicht gießen, auch ohne Vermerk vom Morgen', () => {
+    const s = fresh(); s.weather[0] = 'regen'; s.tool = 'kanne'; sow(s, 10, 6, 'salat'); face(s, 10, 6); expect(isWet(s, 10, 6)).toBe(true); expect(action(s)).toBeNull();
+    s.owned = ['schlauch']; expect(action(s)).toBeNull();
+    s.houses.push({ x: 9, y: 5, size: 2, built: true }); expect(isWet(s, 10, 6)).toBe(false); expect(action(s)?.what).toEqual({ do: 'giessen' });
+  });
   test('Schlauch gießt drei Beete ohne Kanne', () => { const s = rich(); buy(s, 'schlauch'); s.can = 0; const c = [9, 10, 11, 12].map(x => sow(s, x, 6, 'salat')); s.tool = 'kanne'; face(s, 10, 6); run(s, 0.05); run(s, 0.4, { work: true }); expect(c.map(c => c.wet)).toEqual([true, true, true, false]); });
   test('Säleiste bezahlt jedes Beet und überzieht nie', () => { const s = rich(); buy(s, 'sae'); s.money = 2; s.seedKind = 'moehre'; s.tool = 'saat'; face(s, 10, 6); run(s, 0.05); run(s, 0.65, { work: true }); expect(s.money).toBe(0); expect(s.cells.filter(c => c.plant).length).toBe(2); });
   test('Akkuschere ist schnell und leise', () => { const s = rich(); s.day = 3; s.minute = 800; buy(s, 'akku'); s.tool = 'schere'; Object.assign(s.player, { x: 14.5, y: 11.5, fx: 0, fy: 1 }); run(s, 0.05); run(s, 1, { work: true }); expect(s.noisy).toBe(false); run(s, 0.6, { work: true }); expect(s.hedge[8]).toBe(115); });

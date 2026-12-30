@@ -1,4 +1,4 @@
-import { COLS, PLOTS, ROWS, rainedOn, tileAt, type View } from '../sim';
+import { COLS, PLOTS, ROWS, isWet, tileAt, type View } from '../sim';
 import { Pix, clamp, hash, noise, ramp } from './pix';
 import { GRASS, seasonOf } from './seasons';
 
@@ -13,7 +13,7 @@ function material(s: View, x: number, y: number): Mat {
   if (t === 'nachbar') return neighbourPath(x, y) ? 'stein' : 'gras';
   if (t !== 'bau') return 'gras';
   const g = s.cells[(y - 1) * 14 + x - 6].ground;
-  return g === 'beet' ? (s.cells[(y - 1) * 14 + x - 6].wet || rainedOn(s, x, y) ? 'nass' : 'beet') : g === 'mulch' ? 'rinde' : g === 'weg' || g === 'tonne' || g === 'grill' || g === 'feuer' || g === 'werkbank' ? 'stein' : g === 'wild' ? 'wild' : g === 'blumen' ? 'blumen' : 'gras';
+  return g === 'beet' ? (isWet(s, x, y) ? 'nass' : 'beet') : g === 'mulch' ? 'rinde' : g === 'weg' || g === 'tonne' || g === 'grill' || g === 'feuer' || g === 'werkbank' ? 'stein' : g === 'wild' ? 'wild' : g === 'blumen' ? 'blumen' : 'gras';
 }
 const green = (m: Mat) => m === 'gras' || m === 'wild' || m === 'blumen';
 

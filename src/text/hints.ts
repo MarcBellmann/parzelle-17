@@ -1,4 +1,4 @@
-import { rainedOn, BUILDS, DAYS, FIRE_COST, FIRE_FROM, PLANTS, buildCost, cellAt, factors, fixed, has, houseAt, resting, seedCost, shaded, target, tileAt, timing, type Factor, type PlanNote, type View, type What } from '../sim';
+import { isWet, rainedOn, BUILDS, DAYS, FIRE_COST, FIRE_FROM, PLANTS, buildCost, cellAt, factors, fixed, has, houseAt, resting, seedCost, shaded, target, tileAt, timing, type Factor, type PlanNote, type View, type What } from '../sim';
 import { BUILD_TEXT, PLANT_NAMES } from './names';
 
 const FACTORS: Record<Factor['id'], string> = { zeit: 'falsche Zeit', schatten: 'zu schattig', fest: 'Boden festgetreten', schlechterNachbar: 'schlechter Nachbar', guterNachbar: 'guter Nachbar', familie: 'gleiche Familie wie zuvor', kompost: 'Kompost', bienen: 'Bienen', gepflegt: 'gut gepflegt', gewaechshaus: 'Gewächshaus' };
@@ -54,7 +54,7 @@ export function hint(s: View): string {
   if (s.tool === 'saat' && !c.plant && c.ground === 'beet' && s.money < seedCost(s, s.seedKind)) return 'Dafür reicht das Geld nicht.';
   if (c.plant) {
     const p = PLANTS[c.plant], f = factors(s, x, y, c.plant).map(factorText);
-    return `${PLANT_NAMES[c.plant]}: ${c.age >= p.ripe ? (p.flower ? 'blüht (Strauß pflücken mit Ernten, 2)' : 'reif (Ernten, 2)') : `${Math.floor((c.age / p.ripe) * 100)} %`}${c.wet ? (rainedOn(s, x, y) ? ', vom Regen gegossen' : ', gegossen') : c.dry >= 2 ? ', kurz vorm Vertrocknen' : c.dry ? ', trocken' : ''}${f.length ? ` · ${f.join(', ')}` : ''}`;
+    return `${PLANT_NAMES[c.plant]}: ${c.age >= p.ripe ? (p.flower ? 'blüht (Strauß pflücken mit Ernten, 2)' : 'reif (Ernten, 2)') : `${Math.floor((c.age / p.ripe) * 100)} %`}${rainedOn(s, x, y) ? ', vom Regen gegossen' : c.wet ? ', gegossen' : c.dry >= 2 ? ', kurz vorm Vertrocknen' : c.dry ? ', trocken' : ''}${s.weather[s.day - 1] === 'regen' && !isWet(s, x, y) ? ', unter Glas kommt kein Regen an' : ''}${f.length ? ` · ${f.join(', ')}` : ''}`;
   }
   return c.ground === 'beet' && s.tool !== 'saat' ? 'Leeres Beet. Saatgut (3) wählen.' + shade : '';
 }

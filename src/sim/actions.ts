@@ -2,7 +2,7 @@
 import { houseProblem, planAt } from './building';
 import { fireCard, grillCard, horstCard, info, workbenchCard } from './cards';
 import { BUILDS, PLANTS, type BuildId, type PlantId } from './data';
-import { rainedOn, TRAMPLED, cellAt, clear, harvestValue, houseAt, timing } from './garden';
+import { rainedOn, TRAMPLED, cellAt, clear, harvestValue, houseAt, isWet, timing } from './garden';
 import { buildCost, canMax, fireBan, fixed, has, resting, seedCost, shears, type Shears } from './queries';
 import { BLOCKING, FIRE_COST, FIRE_FROM, addPeace, clamp, type State, type View } from './state';
 import { BUILD, HEDGE, tileAt } from './world';
@@ -65,7 +65,7 @@ function oneTile(s: View, x: number, y: number): Action | null {
     }
     if ((s.tool === 'hacke' || s.tool === 'korb') && c.weed) return { key: at, what: { do: 'jaeten' }, time: 0.8, run: s => { cellAt(s, x, y)!.weed = false; } };
     if (s.tool === 'hacke' && c.ground === 'beet' && c.trampled >= TRAMPLED) return { key: at, what: { do: 'lockern' }, time: 0.8, run: s => { cellAt(s, x, y)!.trampled = 0; } };
-    if (s.tool === 'kanne' && c.plant && !c.wet && (s.can > 0 || has(s, 'schlauch'))) return { key: at, what: { do: 'giessen' }, time: 0.35, run: s => { cellAt(s, x, y)!.wet = true; if (!has(s, 'schlauch')) s.can--; } };
+    if (s.tool === 'kanne' && c.plant && !isWet(s, x, y) && (s.can > 0 || has(s, 'schlauch'))) return { key: at, what: { do: 'giessen' }, time: 0.35, run: s => { cellAt(s, x, y)!.wet = true; if (!has(s, 'schlauch')) s.can--; } };
     if (s.tool === 'saat' && c.ground === 'beet' && !c.plan && !c.plant && !c.weed) {
       const cost = seedCost(s, s.seedKind), id = s.seedKind;
       if (cost <= s.money) return { key: at, what: { do: 'saeen', plant: id, cost }, time: 0.6, run: s => { s.money -= cost; Object.assign(cellAt(s, x, y)!, { plant: id, age: 0, dry: 0, wet: rainedOn(s, x, y), harvested: null, neglected: false, badTime: timing(id, s.day, !!houseAt(s, x, y)) !== 'gut' }); } };

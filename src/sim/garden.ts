@@ -53,6 +53,9 @@ export const harvestValue = (s: View, x: number, y: number, id: PlantId) => Math
 /** Regnet es heute auf diese Kachel? Im Gewächshaus bleibt es trocken. */
 export const rainedOn = (s: View, x: number, y: number) => s.weather[s.day - 1] === 'regen' && !houseAt(s, x, y);
 
+/** Ist dieses Feld heute versorgt, von Hand oder vom Regen? Einzige Stelle, die das entscheidet. */
+export const isWet = (s: View, x: number, y: number) => !!cellAt(s, x, y)?.wet || rainedOn(s, x, y);
+
 /** Eine Nacht im Garten. */
 export function night(s: State, weather: string, random: () => number) {
   const n = { frozen: 0, dried: 0, weeds: 0, ripe: 0 };
@@ -61,7 +64,7 @@ export function night(s: State, weather: string, random: () => number) {
     const { x, y } = cellPos(i), house = !!houseAt(s, x, y);
     if (c.plant) {
       const p = PLANTS[c.plant];
-      c.dry = c.wet || (weather === 'regen' && !house) ? 0 : c.dry + (weather === 'hitze' ? 2 : 1);
+      c.dry = isWet(s, x, y) || (weather === 'regen' && !house) ? 0 : c.dry + (weather === 'hitze' ? 2 : 1);
       if (c.dry >= 2 || c.weed) c.neglected = true;
       if (weather === 'frost' && p.frost && !house) { clear(c, null); n.frozen++; }
       else if (c.dry >= 3) { clear(c, null); n.dried++; }

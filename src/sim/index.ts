@@ -8,7 +8,7 @@ export { CATCH, DAYS, FIRE_COST, FIRE_FROM, GOALS, GOALS_NEEDED, VIEW, type Chec
 export { buildCost, canMax, checks, cropArea, fixed, goalsMet, has, horstBusy, maxHedge, resting, seedCost, shears, type Shears } from './queries';
 export { castRay, hidden } from './sight';
 export { action, interaction, houseSpot, target, type What } from './actions';
-export { TRAMPLED, cellAt, factors, houseAt, rainedOn, monthOf, shaded, timing, type Factor } from './garden';
+export { TRAMPLED, cellAt, factors, houseAt, isWet, rainedOn, monthOf, shaded, timing, type Factor } from './garden';
 export { type Act, type Card, type Offence } from './cards';
 export { type PlanNote } from './building';
 export { type Command } from './command';
