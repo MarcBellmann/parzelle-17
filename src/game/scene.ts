@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
 import { T, makeArt } from './art';
 
-const GROUND: Record<Ground, string> = { wild: 'wild0', gras: 'gras1', beet: 'beet', weg: 'platte', blumen: 'blumen', tonne: 'platte', kompost: 'gras0', grill: 'platte', feuer: 'platte', werkbank: 'platte' };
+const GROUND: Record<Ground, string> = { wild: 'wild0', gras: 'gras1', beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen', tonne: 'platte', kompost: 'gras0', grill: 'platte', feuer: 'platte', werkbank: 'platte' };
 const THING: Partial<Record<Ground, string>> = { tonne: 'tonne', kompost: 'kiste', grill: 'grill', feuer: 'feuer', werkbank: 'werkbank' };
 /** Zeichnet den Zustand. Trifft selbst keine Spielentscheidungen. */
 export class Garten extends Phaser.Scene {

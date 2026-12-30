@@ -85,8 +85,8 @@ describe('Wo', () => {
     const s = fresh(); Object.assign(s.player, { x: 10.5, y: 6.5 }); run(s, 4.1); expect(cell(s, 10, 6).trampled).toBe(4); face(s, 10, 6); run(s, 0.9, { work: true }); expect(cell(s, 10, 6).trampled).toBe(0);
   });
   test('Auf dem Weg geht es schneller', () => {
-    const go = (g: 'weg' | 'gras') => { const s = fresh(); for (let x = 6; x < 20; x++) cell(s, x, 8).ground = g; Object.assign(s.player, { x: 8, y: 8.5 }); run(s, 1, { dx: 1 }); return s.player.x; };
-    expect(go('weg')).toBeGreaterThan(go('gras') + 0.8);
+    const go = (g: 'weg' | 'mulch' | 'gras') => { const s = fresh(); for (let x = 6; x < 20; x++) cell(s, x, 8).ground = g; Object.assign(s.player, { x: 8, y: 8.5 }); run(s, 1, { dx: 1 }); return s.player.x; };
+    expect(go('weg')).toBeGreaterThan(go('gras') + 0.8); expect(go('mulch')).toBeGreaterThan(go('gras') + 0.4); expect(go('mulch')).toBeLessThan(go('weg'));
   });
 });
 
@@ -97,6 +97,7 @@ describe('Bauplan', () => {
   test('noch einmal klicken oder entfernen löscht die Planung', () => {
     const s = fresh(); planAt(s, 9, 8, 'weg'); planAt(s, 9, 8, 'entfernen'); expect(cell(s, 9, 8).plan).toBeNull(); expect(planAt(s, 2, 2, 'beet')).not.toBe('');
   });
+  test('Mulchweg geht auch ohne Geld', () => { const s = fresh(); s.money = 0; planAt(s, 9, 8, 'mulch'); face(s, 9, 8); run(s, 1.1, { work: true }); expect(cell(s, 9, 8).ground).toBe('mulch'); expect(s.money).toBe(0); });
   test('Bewachsenes bleibt unangetastet', () => { const s = fresh(); sow(s, 9, 6, 'salat'); expect(planAt(s, 9, 6, 'weg')).not.toBe(''); expect(planAt(s, 9, 6, 'entfernen')).not.toBe(''); expect(cell(s, 9, 6).plan).toBeNull(); });
   test('Gewächshaus: Antrag, drei Tage, ein Haus', () => {
     const s = fresh(5); planAt(s, 13, 4, 'haus3'); expect(s.cards[0].id).toBe('antrag'); choose(s, 0); planAt(s, 13, 4, 'haus3'); expect(s.houses).toHaveLength(0); s.cards = [];
@@ -193,6 +194,11 @@ describe('Feldauswahl', () => {
     run(s, 4.1, { work: true }); expect(s.hedge[9]).toBe(115); expect(cell(s, 15, 11).trampled).toBe(0);
   });
   test('nichts außerhalb der Reichweite', () => { const s = fresh(); Object.assign(s.player, { x: 15.5, y: 14.4, fx: 0, fy: 1 }); expect(action(s)).toBeNull(); });
+});
+
+describe('Hecke', () => {
+  const weeks = (day: number) => { const s = fresh(day); low(s); s.weather.fill('mild'); let n = 0; while (maxHedge(s) <= 125) { endDay(s); n++; } return n; };
+  test('im Mai ist sie nach vier Wochen wieder zu hoch, im September dauert es länger', () => { expect(weeks(9)).toBe(4); expect(weeks(25)).toBeGreaterThan(6); });
 });
 
 describe('Horst', () => {

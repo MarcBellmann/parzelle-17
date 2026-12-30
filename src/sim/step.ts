@@ -19,7 +19,7 @@ export function step(s: State, rawDt: number, input: Input) {
   p.moving = !!(input.dx || input.dy);
   if (p.moving) {
     const len = Math.hypot(input.dx, input.dy), on = cellAt(s, Math.floor(p.x), Math.floor(p.y))?.ground;
-    const v = ((p.duck ? 1.8 : on === 'weg' ? 5.2 : on === 'beet' || on === 'wild' ? 3.4 : 4) * dt) / len, r = 0.28;
+    const v = ((p.duck ? 1.8 : on === 'weg' ? 5.2 : on === 'mulch' ? 4.7 : on === 'beet' || on === 'wild' ? 3.4 : 4) * dt) / len, r = 0.28;
     if (input.dx) { p.fx = Math.sign(input.dx); p.fy = 0; } else { p.fx = 0; p.fy = Math.sign(input.dy); }
     const free = (x: number, y: number) => walkable(s, x - r, y - r) && walkable(s, x + r, y - r) && walkable(s, x - r, y + r) && walkable(s, x + r, y + r);
     if (free(p.x + input.dx * v, p.y)) p.x += input.dx * v;

@@ -31,11 +31,12 @@ export const PLANTS: Record<PlantId, Plant> = {
 };
 export const PLANT_IDS = Object.keys(PLANTS) as PlantId[];
 
-export type Ground = 'wild' | 'gras' | 'beet' | 'weg' | 'blumen' | 'tonne' | 'kompost' | 'grill' | 'feuer' | 'werkbank';
-export type BuildId = 'beet' | 'weg' | 'blumen' | 'grill' | 'feuer' | 'tonne' | 'kompost' | 'haus2' | 'haus3' | 'entfernen';
+export type Ground = 'wild' | 'gras' | 'beet' | 'weg' | 'mulch' | 'blumen' | 'tonne' | 'kompost' | 'grill' | 'feuer' | 'werkbank';
+export type BuildId = 'beet' | 'weg' | 'mulch' | 'blumen' | 'grill' | 'feuer' | 'tonne' | 'kompost' | 'haus2' | 'haus3' | 'entfernen';
 export const BUILDS: { id: BuildId; cost: number; time: number }[] = [
   { id: 'beet', cost: 0, time: 2 },
   { id: 'weg', cost: 1, time: 1 },
+  { id: 'mulch', cost: 0, time: 1 },
   { id: 'blumen', cost: 1, time: 1 },
   { id: 'grill', cost: 20, time: 2 },
   { id: 'feuer', cost: 15, time: 2 },

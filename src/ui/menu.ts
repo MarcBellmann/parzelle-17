@@ -7,7 +7,7 @@ export interface Menu { slot: Slot; tab: Tab }
 export interface Entry { key: string; name: string; note: string; icon: string; info: string; group: string; active: boolean; off?: boolean; choice: Choice }
 export const hasMenu = (slot: Slot) => slot !== 'korb';
 const BUILD_GROUPS: { name: string; ids: BuildId[] }[] = [
-  { name: 'Boden', ids: ['beet', 'weg', 'blumen'] }, { name: 'Gemütlich', ids: ['grill', 'feuer'] }, { name: 'Nützlich', ids: ['tonne', 'kompost'] },
+  { name: 'Boden', ids: ['beet', 'weg', 'mulch', 'blumen'] }, { name: 'Gemütlich', ids: ['grill', 'feuer'] }, { name: 'Nützlich', ids: ['tonne', 'kompost'] },
   { name: 'Gewächshaus', ids: ['haus2', 'haus3'] }, { name: 'Abreißen', ids: ['entfernen'] },
 ];
 /** Inhalt eines Untermenüs. Tastatur und Maus nutzen dieselbe Liste. */
@@ -26,7 +26,7 @@ function toolEntries(s: View): Entry[] {
 function buildEntries(s: View): Entry[] {
   return BUILD_GROUPS.flatMap(g => g.ids.map(id => ({ g: g.name, b: BUILDS.find(b => b.id === id)! }))).map(({ g, b }, i) => {
     const cost = buildCost(s, b.id);
-    return { key: String((i + 1) % 10), name: BUILD_TEXT[b.id].name.replace('Gewächshaus ', ''), note: cost ? `${cost} €` : b.cost ? 'geschenkt' : '', icon: look(s, { tool: 'bauen', build: b.id }).icon, info: BUILD_TEXT[b.id].info, group: g, active: s.build === b.id, off: cost > s.money, choice: { tool: 'bauen', build: b.id } };
+    return { key: b.id === 'entfernen' ? '0' : i < 9 ? String(i + 1) : '', name: BUILD_TEXT[b.id].name.replace('Gewächshaus ', ''), note: cost ? `${cost} €` : b.cost ? 'geschenkt' : '', icon: look(s, { tool: 'bauen', build: b.id }).icon, info: BUILD_TEXT[b.id].info, group: g, active: s.build === b.id, off: cost > s.money, choice: { tool: 'bauen', build: b.id } };
   });
 }
 /** Was jetzt passt, steht vorn und hat eine Zifferntaste. */

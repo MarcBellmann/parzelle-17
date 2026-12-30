@@ -93,7 +93,7 @@ test('Favoriten: vorbelegt, belegen, benutzen, leeren, nach dem Neuladen noch da
   await open(page); await page.keyboard.press('Enter'); const bar = page.locator('#werkzeuge'), hint = page.locator('#hinweis');
   await page.keyboard.press('6'); expect((await state(page)).tool).toBe('kanne'); await page.keyboard.press('5'); expect((await state(page)).tool).toBe('hacke');
   await page.keyboard.press('3'); await page.keyboard.press('q'); await page.keyboard.press('4'); await page.keyboard.press('Shift+Digit7'); await expect(hint).toHaveText('Auf Taste 7 gelegt: Möhren');
-  await page.keyboard.press('b'); await page.keyboard.press('2'); await bar.getByRole('button', { name: 'Favorit 8 belegen' }).click(); await expect(hint).toHaveText('Auf Taste 8 gelegt: Weg');
+  await page.keyboard.press('b'); await page.keyboard.press('2'); await bar.getByRole('button', { name: 'Favorit 8 belegen' }).click(); await expect(hint).toHaveText('Auf Taste 8 gelegt: Plattenweg');
   await page.keyboard.press('5'); await page.keyboard.press('7'); expect(await state(page)).toMatchObject({ tool: 'saat', seedKind: 'moehre' }); await page.keyboard.press('8'); expect(await state(page)).toMatchObject({ tool: 'bauen', build: 'weg' });
   await page.keyboard.press('9'); await expect(hint).toContainText('noch frei'); expect((await state(page)).tool).toBe('bauen'); await page.screenshot({ path: info.outputPath('favoriten.png') });
   await page.keyboard.press('Shift+Digit8'); await expect(bar.getByRole('button', { name: 'Favorit 8 belegen' })).toBeVisible();

@@ -5,6 +5,8 @@ import { inspect } from './horst';
 import { canMax, checks, cropArea, has } from './queries';
 import { DAYS, GIFT, GOALS, HOME, STAGES, START, addPeace, random, type Report, type State } from './state';
 
+/** Zentimeter je Woche, März bis Oktober. Im Mai und Juni treibt eine Hecke am stärksten, Regen legt noch einen drauf. */
+const HEDGE_GROWTH = [1, 2, 3, 3, 2, 2, 1, 1];
 export function endDay(s: State) {
   const w = s.weather[s.day - 1], sold = s.basket;
   s.cards = [];
@@ -23,7 +25,7 @@ export function endDay(s: State) {
     letters.push(info({ id: 'etappe', stage: s.stage++ }));
   }
   const report: Report = { day: s.day, month, sold, weather: w, frozen, dried, weeds, ripe, praise: blooms ? praise : 0, area, goalMet: s.best[month] >= GOALS[month], checks: s.day % 4 === 0 && s.day < DAYS ? checks(s) : null, tomorrow: s.weather[s.day] };
-  s.hedge = s.hedge.map(h => (h ? h + 1 + (w === 'regen' && random(s) < 0.6 ? 1 : 0) : 0));
+  s.hedge = s.hedge.map(h => (h ? h + HEDGE_GROWTH[month] + (w === 'regen' && random(s) < 0.6 ? 1 : 0) : 0));
   if (s.day >= DAYS) {
     const ok = checks(s), missed = ok.filter(c => !c.ok).length;
     s.over = !ok[0].ok || missed > (s.peace >= 70 ? 2 : 1) ? 'kuendigung' : missed === 0 && s.file === 0 && s.peace >= 80 ? 'vorstand' : 'pacht';

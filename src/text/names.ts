@@ -21,7 +21,8 @@ export const PLANT_NAMES: Record<PlantId, string> = {
 };
 export const BUILD_TEXT: Record<BuildId, { name: string; info: string }> = {
   beet: { name: 'Beet', info: 'Hier wächst Gemüse. Nicht drauftreten.' },
-  weg: { name: 'Weg', info: 'Darauf läufst du schneller, und kein Beet leidet.' },
+  weg: { name: 'Plattenweg', info: 'Darauf läufst du am schnellsten, und kein Beet leidet.' },
+  mulch: { name: 'Mulchweg', info: 'Kostet nichts, der Haufen liegt am Vereinsheim. Etwas langsamer als Platten. Horst hat dazu eine Meinung.' },
   blumen: { name: 'Wildblumen', info: 'Pflegeleicht. Bienen bringen mehr Gurken, Zucchini und Kürbis im Umkreis.' },
   grill: { name: 'Grill', info: 'Bratwurst verbindet. Nicht in der Mittagsruhe.' },
   feuer: { name: 'Feuerschale', info: 'Ab 17 Uhr. Dann dauert der Tag bis 22 Uhr. Nicht bei Trockenheit.' },
