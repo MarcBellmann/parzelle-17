@@ -1,39 +1,46 @@
 import Phaser from 'phaser';
-import { rainedOn, CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
-import { T, makeArt } from './art';
+import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
+import { T, makeArt, put } from './art';
+import { Ground as Soil } from './ground';
+import { hedges } from './hedges';
+import { Shadows, sun, type Caster } from './light';
+import { hash } from './pix';
+import { neighbourCrop, seasonOf } from './seasons';
 
-const GROUND: Record<Ground, string> = { wild: 'wild0', gras: 'gras1', beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen', tonne: 'platte', kompost: 'gras0', grill: 'platte', feuer: 'platte', werkbank: 'platte' };
+/** Vorschau für Geplantes. Den echten Boden malt ground.ts. */
+const GHOST: Partial<Record<Ground, string>> = { gras: 'gras', beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen' };
 const THING: Partial<Record<Ground, string>> = { tonne: 'tonne', kompost: 'kiste', grill: 'grill', feuer: 'feuer', werkbank: 'werkbank' };
 /** Zeichnet den Zustand. Trifft selbst keine Spielentscheidungen. */
 export class Garten extends Phaser.Scene {
-  private fields: Record<'soil' | 'steps' | 'thing' | 'plant' | 'weed' | 'plan', Phaser.GameObjects.Image>[] = [];
+  private fields: Record<'steps' | 'thing' | 'plant' | 'weed' | 'plan', Phaser.GameObjects.Image>[] = [];
   private glass!: Phaser.GameObjects.Graphics; private draft!: Phaser.GameObjects.Graphics;
   private hedge: (Phaser.GameObjects.Image | null)[] = [];
   private me!: Phaser.GameObjects.Image; private horst!: Phaser.GameObjects.Image; private note!: Phaser.GameObjects.Image;
   private guests: Phaser.GameObjects.Image[] = []; private flame!: Phaser.GameObjects.Image; private glow!: Phaser.GameObjects.Graphics;
   private view!: Phaser.GameObjects.Graphics; private marks!: Phaser.GameObjects.Graphics; private light!: Phaser.GameObjects.Rectangle;
+  private soil = new Soil(); private season = -1; private shadows!: Shadows; private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private crops: { img: Phaser.GameObjects.Image; plot: 'horst' | 'yildiz'; i: number }[] = []; private fences: Phaser.GameObjects.Image[] = []; private fx!: Phaser.GameObjects.Graphics; private grade!: Phaser.GameObjects.Rectangle;
   private rain!: Phaser.GameObjects.Graphics;
   private alert!: Phaser.GameObjects.Text;
   constructor(private getState: () => View, private tick: (dt: number) => void, private onPlan: (x: number, y: number, first: boolean) => void) { super('garten'); }
 
   create() {
-    makeArt(this);
+    makeArt(this); this.paintWorld(this.getState()); this.add.image(0, 0, 'boden').setOrigin(0).setDepth(1); this.shadows = new Shadows(this);
     const at = (x: number, y: number, key: string, depth = 0) => this.add.image(x * T, y * T, key).setOrigin(0).setDepth(depth);
     /** Bild, dessen Unterkante auf der Grundlinie steht. */
     const stand = (x: number, base: number, key: string) => this.add.image(x * T, base * T, key).setOrigin(0, 1).setDepth(base * 10);
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-      const t = tileAt(x, y);
-      if (t === 'zaun') at(x, y, 'zaun', (y + 1) * 10);
-      else at(x, y, t === 'weg' ? 'weg' : t === 'nachbar' ? 'nachbar' : `gras${(x * 3 + y * 5) % 3}`);
+      if (tileAt(x, y) === 'zaun') this.fences.push(this.add.image(x * T, (y + 1) * T, `zaun-${x}-${y}`).setOrigin(0, 1).setDepth((y + 1) * 10));
     }
-    stand(6, 4, 'laube'); stand(6.05, 5.95, 'zwerg'); stand(1, 4, 'laube2'); stand(22, 4, 'laube2');
-    for (let i = 0; i < 9; i++) { at(1 + (i % 3), 5 + Math.floor(i / 3), 'beet', 1); at(1 + (i % 3), 4.9 + Math.floor(i / 3), 'kartoffel1', 2); }
-    for (let i = 0; i < 20; i++) { at(21 + (i % 5), 5 + Math.floor(i / 5), 'beet', 1); at(21 + (i % 5), 4.9 + Math.floor(i / 5), i % 2 ? 'kartoffel2' : 'radieschen1', 2); }
+    const o = 1 / 16; // Umrandete Bilder sind links einen Bildpunkt breiter
+    stand(6 - o, 4, 'laube'); stand(6.05 - o, 5.95, 'zwerg'); stand(1 - o, 4, 'laube2'); stand(22 - o, 4, 'laube2');
+    for (let i = 0; i < 9; i++) this.crops.push({ img: stand(1 + (i % 3) - o, 5.95 + Math.floor(i / 3), 'kartoffel-0'), plot: 'horst', i });
+    for (let i = 0; i < 20; i++) this.crops.push({ img: stand(21 + (i % 5) - o, 5.95 + Math.floor(i / 5), 'kartoffel-0'), plot: 'yildiz', i });
     this.getState().cells.forEach((_, i) => {
       const { x, y } = cellPos(i);
-      this.fields.push({ soil: at(x, y, 'wild0', 1), steps: at(x, y, 'spuren', 2).setAlpha(0.7), plant: at(x, y - 0.12, 'kartoffel0', 3), weed: at(x, y, 'unkraut', 4), thing: stand(x, y + 1, 'tonne'), plan: at(x, y, 'beet', 6).setAlpha(0.6) });
+      this.fields.push({ steps: at(x, y, 'spuren', 2).setAlpha(0.7), plant: this.add.image((x + 0.5) * T, y * T + 17, 'kartoffel-0').setOrigin(0.5, 1).setDepth((y + 1) * 10 - 1), weed: at(x, y, 'unkraut', 4), thing: stand(x, y + 1, 'tonne').setOrigin(0.5, 1), plan: at(x, y, 'beet', 6).setAlpha(0.6) });
     });
-    for (let i = 0; i < HEDGE.w; i++) this.hedge.push(HEDGE.x + i === GATE_X ? null : stand(HEDGE.x + i, HEDGE.y + 1, 'hecke-hoch'));
+    for (let i = 0; i < HEDGE.w; i++) this.hedge.push(HEDGE.x + i === GATE_X ? null : stand(HEDGE.x + i, HEDGE.y + 1, `front-hoch-${i}`));
     stand(GATE_X, HEDGE.y + 1, 'tor');
     this.note = stand(GATE_X + 0.3, HEDGE.y + 0.8, 'zettel').setDepth(131);
     this.view = this.add.graphics().setDepth(5); this.marks = this.add.graphics().setDepth(900);
@@ -43,6 +50,7 @@ export class Garten extends Phaser.Scene {
     this.alert = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '16px', fontStyle: 'bold', color: '#fff', stroke: '#a5321f', strokeThickness: 4, resolution: 3 }).setOrigin(0.5, 1).setDepth(950);
     this.glass = this.add.graphics().setDepth(780); this.draft = this.add.graphics().setDepth(790);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.point(p, true)); this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) this.point(p, false); });
+    this.fx = this.add.graphics().setDepth(700); this.grade = this.add.rectangle(0, 0, COLS * T, ROWS * T, 0xffffff, 0).setOrigin(0).setDepth(799).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.rain = this.add.graphics().setDepth(805);
     this.light = this.add.rectangle(0, 0, COLS * T, ROWS * T, 0xff9a4a, 0).setOrigin(0).setDepth(800);
   }
@@ -54,22 +62,21 @@ export class Garten extends Phaser.Scene {
 
   update(time: number, delta: number) {
     this.tick(delta / 1000);
-    const s = this.getState();
+    const s = this.getState(); this.paintWorld(s);
+    for (const { img, plot, i } of this.crops) { const c = neighbourCrop(s.day, plot, i); img.setVisible(!!c); if (c) img.setTexture(`${c.plant}-${c.stage}`); }
     s.cells.forEach((c, i) => {
-      const pos = cellPos(i); if (!inBuild(pos.x, pos.y)) { if (this.fields[i].soil.visible) Object.values(this.fields[i]).forEach(o => o.setVisible(false)); return; }
-      const f = this.fields[i];
-      f.soil.setTexture(c.ground === 'beet' && (c.wet || rainedOn(s, pos.x, pos.y)) ? 'beet-nass' : c.ground === 'wild' && !((i * 5) % 3) ? 'wild1' : GROUND[c.ground]);
+      const pos = cellPos(i), f = this.fields[i]; if (!inBuild(pos.x, pos.y)) { if (f.weed.visible) Object.values(f).forEach(o => o.setVisible(false)); return; }
       f.steps.setVisible(c.ground === 'beet' && c.trampled >= TRAMPLED);
-      f.thing.setVisible(!!THING[c.ground]).setTexture(THING[c.ground] ?? 'tonne');
-      f.plan.setVisible(!!c.plan); if (c.plan) f.plan.setTexture(THING[c.plan] ?? GROUND[c.plan]).setTint(0x9fc4ff);
+      f.thing.setVisible(!!THING[c.ground]).setTexture(THING[c.ground] ?? 'tonne').setX((pos.x + 0.5) * T);
+      f.plan.setVisible(!!c.plan); if (c.plan) f.plan.setTexture(THING[c.plan] ?? GHOST[c.plan] ?? 'gras').setTint(0x9fc4ff);
       f.weed.setVisible(c.weed); f.plant.setVisible(!!c.plant);
-      if (c.plant) { const g = c.age / PLANTS[c.plant].ripe; f.plant.setTexture(c.plant + (g >= 1 ? 2 : g >= 0.4 ? 1 : 0)).setTint(c.dry >= 2 && !c.wet ? 0xd8c890 : 0xffffff); }
+      if (c.plant) { const g = c.age / PLANTS[c.plant].ripe; f.plant.setTexture(`${c.plant}-${g >= 1 ? 4 : g >= 0.7 ? 3 : g >= 0.4 ? 2 : g >= 0.15 ? 1 : 0}`).setRotation(this.calm ? 0 : (Math.sin(time / 620 + pos.x * 0.7 + pos.y * 0.3) + Math.sin(time / 270 + pos.x * 1.9)) * 0.045).setTint(c.dry >= 2 && !c.wet ? 0xd8c890 : 0xffffff); }
     });
-    this.hedge.forEach((h, i) => h?.setTexture(s.hedge[i] > HEDGE_MAX ? 'hecke-hoch' : 'hecke-kurz'));
+    this.hedge.forEach((h, i) => h?.setTexture(`front-${s.hedge[i] > HEDGE_MAX ? 'hoch' : 'kurz'}-${i}`));
     this.note.setVisible(s.note !== null);
 
     const pose = (img: Phaser.GameObjects.Image, key: string, x: number, y: number, dx: number, dy: number, moving: boolean) => {
-      const side = Math.abs(dx) > Math.abs(dy), f = moving ? Math.floor(time / 160) % 2 : 0;
+      const side = Math.abs(dx) > Math.abs(dy), f = moving ? Math.floor(time / 115) % 4 : 0;
       img.setTexture(`${key}-${side ? 's' : dy < 0 ? 'h' : 'v'}${f}`).setFlipX(side && dx < 0).setPosition(x * T, y * T + 4).setDepth(y * 10);
     };
     const p = s.player, h = s.horst;
@@ -95,6 +102,7 @@ export class Garten extends Phaser.Scene {
       for (let i = 0; i < 110; i++) { const y = ((i * 53 + time * 0.22) % (ROWS * T + 12)) - 12, x = (i * 97 + Math.floor((i * 53 + time * 0.22) / (ROWS * T + 12)) * 31) % (COLS * T); this.rain.lineBetween(x, y, x - 1, y + 5); }
     }
 
+    this.decorate(s, time);
     // Blickfeld: genau die Strahlen, mit denen auch die Regeln rechnen
     this.view.clear();
     if (!horstBusy(s)) {
@@ -114,10 +122,53 @@ export class Garten extends Phaser.Scene {
     const doing = [a, use].find(o => o?.key === s.work.key);
     if (doing?.time && s.work.t > 0) bar(p.x, p.y - 1.7, s.work.t / doing.time, 0xffe37a);
     if (s.suspicion > 0) bar(h.x, h.y - 2.6, s.suspicion / CATCH, 0xff5a42);
-    const m = s.minute;
-    if (m < 600) this.light.setFillStyle(0xbcd4ff, (0.16 * (600 - m)) / 120);
-    else if (m < 1170) this.light.setFillStyle(0xff8a3c, Math.max(0, (0.26 * (m - 1020)) / 180));
-    else this.light.setFillStyle(0x141c4a, Math.min(0.62, 0.22 + (0.4 * (m - 1170)) / 90));
+    this.light.setFillStyle(0x141c4a, Math.max(0, Math.min(0.5, (s.minute - 1140) / 360)));
+  }
+
+  /** Boden und Hecken neu malen, sobald sich Beete, Wetter oder Jahreszeit ändern. */
+  private paintWorld(s: View) {
+    if (this.soil.update(s)) put(this, 'boden', this.soil.pix);
+    if (this.season !== seasonOf(s)) { this.season = seasonOf(s); for (const [k, p] of hedges(this.season)) put(this, k, p); }
+  }
+  private drawShadows(s: View, time: number, wet: boolean) {
+    const mid = (f: Phaser.GameObjects.Image, depth: number): Caster => ({ key: f.texture.key, x: f.x + f.width * (0.5 - f.originX), base: f.y, depth });
+    const moving: Caster[] = [];
+    this.fields.forEach((f, i) => { const { x, y } = cellPos(i); if (f.thing.visible) moving.push({ key: f.thing.texture.key, x: (x + 0.5) * T, base: (y + 1) * T - 1, depth: 6 }); if (f.plant.visible) moving.push({ key: f.plant.texture.key, x: (x + 0.5) * T, base: (y + 1) * T - 2 }); });
+    for (const { img } of this.crops) if (img.visible) moving.push(mid(img, 0));
+    for (const m of [this.me, this.horst, ...this.guests]) if (m.visible) moving.push({ key: m.texture.key, x: m.x, base: m.y });
+    this.shadows.draw(s.hedge.map(h => Number(h > HEDGE_MAX)).join(''), () => [
+      ...this.fences.map(f => mid(f, 9)), ...this.hedge.filter(h => !!h).map(h => mid(h, 6)),
+      { key: 'laube', x: 8 * T, base: 4 * T - 1, depth: 30 }, { key: 'laube2', x: 2.5 * T, base: 4 * T - 1, depth: 24 }, { key: 'laube2', x: 23.5 * T, base: 4 * T - 1, depth: 24 }, { key: 'zwerg', x: 6.55 * T, base: 5.95 * T },
+    ], moving, s.minute, time, !this.calm && !wet);
+    this.shadows.image.setAlpha(sun(s.minute).a * (wet ? 0.4 : 1));
+  }
+  /** Lichtstimmung und Kleinigkeiten, die sich bewegen. */
+  private decorate(s: View, time: number) {
+    const wet = s.weather[s.day - 1] === 'regen', p = s.player, g = this.fx.clear(), m = s.minute;
+    this.drawShadows(s, time, wet);
+    const cool = Math.max(0, (600 - m) / 120), warm = Math.max(0, Math.min(1, (m - 960) / 200)) * (1 - Math.max(0, Math.min(1, (m - 1170) / 90)) * 0.6);
+    this.grade.setFillStyle(wet ? 0xb4c4d4 : cool ? Phaser.Display.Color.GetColor(255 - 34 * cool, 255 - 16 * cool, 255) : Phaser.Display.Color.GetColor(255, 255 - 30 * warm, 255 - 80 * warm), 1);
+    // Abends brennt in den Lauben Licht
+    const lamp = Math.max(0, Math.min(1, (m - 1110) / 60)); if (lamp) for (const [x, y] of [[8.7, 2.85], [3, 3.1], [24, 3.1]]) for (const r of [22, 13, 7]) this.glow.fillStyle(0xffc65a, 0.09 * lamp).fillCircle(x * T, y * T, r);
+    // Reifes funkelt
+    s.cells.forEach((c, i) => {
+      if (!c.plant || c.age < PLANTS[c.plant].ripe) return; const q = this.calm ? 0.5 : (time / 2600 + hash(i, 5, 65)) % 1 * 4; if (q > 1) return;
+      const { x, y } = cellPos(i), X = x * T + 4 + Math.floor(hash(i, 6, 65) * 8), Y = y * T + 2 + Math.floor(hash(i, 7, 65) * 7), n = q > 0.25 && q < 0.75 ? 2 : 1; g.fillStyle(0xfffbe0, 0.95).fillRect(X - n, Y, n * 2 + 1, 1).fillRect(X, Y - n, 1, n * 2 + 1);
+    });
+    if (this.calm) return;
+    // Schmetterlinge über Blumen
+    if (!wet && s.minute < 1140) s.cells.forEach((c, i) => {
+      if (c.ground !== 'blumen' && !(c.plant && PLANTS[c.plant].flower && c.age >= PLANTS[c.plant].ripe)) return; if (hash(i, 1, 60) > 0.55) return; const { x, y } = cellPos(i), t = time / 900 + i * 3;
+      const X = Math.round((x + 0.5) * T + Math.sin(t) * 13 + Math.sin(t * 2.3) * 5), Y = Math.round((y + 0.2) * T + Math.cos(t * 1.4) * 9), open = Math.floor(time / 110 + i) % 2, col = [0xffffff, 0xf7d24b, 0xf08a5c, 0x8fb8f0][i % 4];
+      g.fillStyle(0x2a1f1a, 1).fillRect(X, Y, 1, 3).fillStyle(col, 1); if (open) g.fillRect(X - 2, Y - 1, 2, 2).fillRect(X + 1, Y - 1, 2, 2).fillRect(X - 1, Y + 1, 1, 1).fillRect(X + 1, Y + 1, 1, 1); else g.fillRect(X - 1, Y - 1, 1, 3).fillRect(X + 1, Y - 1, 1, 3);
+    });
+    // Rauch aus dem Schornstein, solange es kühl ist
+    for (let i = 0; i < 7; i++) { const q = (time / 3400 + i / 7) % 1; g.fillStyle(0xf0efe8, 0.3 * (1 - q)).fillCircle(9.15 * T + q * 16 + Math.sin(q * 7 + i) * 3, 7 - q * 26 + 4, 2 + q * 5); }
+    if (wet) for (let i = 0; i < 46; i++) { const q = (time / 420 + hash(i, 2, 61)) % 1, n = Math.floor(time / 420 + hash(i, 2, 61)); g.lineStyle(1, 0xe2f1ff, 0.55 * (1 - q)).strokeEllipse(hash(i, n, 62) * COLS * T, hash(i, n, 63) * ROWS * T, 1 + q * 6, 0.6 + q * 3); }
+    // Staub beim Laufen, Spritzer und Krümel bei der Arbeit
+    if (p.moving) for (let i = 0; i < 3; i++) { const q = (time / 420 + i / 3) % 1; g.fillStyle(0xe6d8b4, 0.4 * (1 - q)).fillCircle(p.x * T - p.fx * (4 + q * 9), p.y * T + 3 - p.fy * (2 + q * 8) - q * 3, 1 + q * 2); }
+    if (s.work.t > 0) { const [, kx, ky] = s.work.key.split(':').map(Number), t = Number.isFinite(kx) ? { x: kx, y: ky } : target(s), X = (t.x + 0.5) * T, Y = (t.y + 0.6) * T, col = s.tool === 'kanne' ? 0x9fd8f5 : s.tool === 'schere' ? 0x74b05a : s.tool === 'hacke' || s.tool === 'bauen' ? 0x8a5f40 : 0xf3e08a;
+      for (let i = 0; i < 12; i++) { const q = (time / 480 + i / 12) % 1, a = hash(i, 3, 64) * 6.28, d = 3 + hash(i, 4, 64) * 8; g.fillStyle(col, 1 - q * 0.6).fillRect(Math.round(X + Math.cos(a) * d * q), Math.round(Y + Math.sin(a) * d * 0.5 * q - Math.sin(q * 3.14) * 9), 2, 2); } }
   }
 
   private drawHouses(s: View, plan: boolean) {

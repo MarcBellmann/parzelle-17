@@ -35,7 +35,7 @@ function seedEntries(s: View, tab: Tab): Entry[] {
   let n = 0;
   return PLANT_IDS.filter(id => !!PLANTS[id].flower === (tab === 'blumen')).sort((a, b) => rank(a) - rank(b)).map(id => {
     const p = PLANTS[id], r = rank(id), early = timing(id, s.day, false) === 'früh', next = p.sow.find(([a]) => a > s.day)?.[0];
-    return { key: r < 2 && n < 9 ? String(++n) : '', name: PLANT_NAMES[id], note: `${p.cost} €`, icon: `${id}2`, group: ['Passt jetzt', 'Nur im Gewächshaus', 'Falsche Zeit'][r], active: s.seedKind === id, off: r === 2,
+    return { key: r < 2 && n < 9 ? String(++n) : '', name: PLANT_NAMES[id], note: `${p.cost} €`, icon: `${id}-4`, group: ['Passt jetzt', 'Nur im Gewächshaus', 'Falsche Zeit'][r], active: s.seedKind === id, off: r === 2,
       info: `${r === 2 ? (early && next ? `Erst ab ${dateName(next)}. ` : 'Für dieses Jahr zu spät. ') : ''}${p.flower ? 'Blüht' : 'Reif'} nach ${p.ripe} ${p.ripe === 1 ? 'Woche' : 'Wochen'}.${p.again && !p.flower ? ' Trägt mehrmals.' : ''}${p.shade ? ' Verträgt Schatten.' : ''}${p.frost ? ' Verträgt keinen Frost.' : ''}`, choice: { tool: 'saat', plant: id } };
   });
 }

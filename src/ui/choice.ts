@@ -21,7 +21,7 @@ export const commands = (c: Choice): Command[] => [
 ];
 const BUILD_ICONS: Record<BuildId, string> = { beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen', tonne: 'tonne', kompost: 'kiste', grill: 'grill', feuer: 'feuer', haus2: 'haus2', haus3: 'haus3', entfernen: 'entfernen' };
 export function look(s: View, c: Choice): { name: string; icon: string } {
-  if (c.plant) return { name: PLANT_NAMES[c.plant], icon: `${c.plant}2` };
+  if (c.plant) return { name: PLANT_NAMES[c.plant], icon: `${c.plant}-4` };
   if (c.build) return { name: BUILD_TEXT[c.build].name.replace('Gewächshaus', 'Glashaus'), icon: BUILD_ICONS[c.build] };
   if (c.shears) return { hand: { name: 'Heckenschere', icon: 'i-schere' }, motor: { name: 'Motorschere', icon: 'i-motor' }, akku: { name: 'Akkuschere', icon: 'i-akku' } }[c.shears];
   if (c.tool === 'kanne') return has(s, 'schlauch') ? { name: 'Schlauch', icon: 'i-schlauch' } : { name: `Gießen ${s.can}/${canMax(s)}`, icon: 'i-kanne' };

@@ -28,4 +28,9 @@ Drei Regeln halten die Teile getrennt:
 | Horst strenger machen | `src/sim/horst.ts`, sein Blick in `src/sim/sight.ts` |
 | ein Menü umbauen | `src/ui/menu.ts` (Inhalt), `src/ui/ui.ts` (Aussehen) |
 | Tasten und Favoriten ändern | `src/ui/choice.ts` |
-| etwas anders zeichnen | `src/game/art.ts`, `src/game/scene.ts` |
+| Pflanzen, Figuren oder Lauben anders zeichnen | `src/game/figures.ts` |
+| Geräte, Möbel oder Menüsymbole anders zeichnen | `src/game/art.ts` |
+| Rasen, Beete oder Wege anders zeichnen | `src/game/ground.ts` |
+| Farben der Jahreszeiten, Beete der Nachbarn | `src/game/seasons.ts` |
+| Schatten und Sonnenstand | `src/game/light.ts` |
+| Bewegung, Lichtstimmung, Regen | `src/game/scene.ts` |
