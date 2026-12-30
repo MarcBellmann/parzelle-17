@@ -58,7 +58,7 @@ test('Bauen mit Taste und Maus bei laufender Uhr', async ({ page }, info) => {
 test('Lagerfeuer am Abend', async ({ page }, info) => {
   await open(page); await page.keyboard.press('Enter');
   await patch(page, "s.day=14;s.weather.fill('mild');s.minute=1190;s.tool='korb';s.cells[6*14+9].ground='feuer';const F=['ringelblume','lavendel','sonnenblume','kresse','stiefmuetterchen'];for(let i=0;i<5;i++){const c=s.cells[5*14+i+3];c.ground='beet';c.plant=F[i];c.age=20}Object.assign(s.player,{x:15.5,y:8.3,fx:0,fy:-1})");
-  await page.keyboard.press('e', { delay: 80 }); await expect(page.locator('#karte h2')).toHaveText('Ein Feuer?'); await page.keyboard.press('1'); await expect(page.locator('#karte h2')).toHaveText('Es knistert'); await page.keyboard.press('Enter');
+  await page.keyboard.press('f', { delay: 80 }); await expect(page.locator('#karte h2')).toHaveText('Ein Feuer?'); await page.keyboard.press('1'); await expect(page.locator('#karte h2')).toHaveText('Es knistert'); await page.keyboard.press('Enter');
   await patch(page, "Object.assign(s.horst,{x:14,y:8});s.guests[0].x=16.7;s.guests[0].y=8;s.guests[1].x=15.6;s.guests[1].y=6.7;s.minute=1250"); await page.waitForTimeout(300);
   expect((await state(page)).day).toBe(14); await page.screenshot({ path: info.outputPath('feuer.png') });
 });
@@ -85,7 +85,7 @@ test('UntermenÃ¼s: Werkzeuge, Saatgut mit Reitern, Motorschere ab Tag 3, SchlieÃ
 });
 test('Werkbank im Hof', async ({ page }, info) => {
   await open(page); await page.keyboard.press('Enter'); await patch(page, "s.money=70;s.tool='korb';Object.assign(s.player,{x:8.5,y:5.3,fx:0,fy:-1})");
-  await page.keyboard.press('e', { delay: 80 }); await expect(page.locator('#karte h2')).toHaveText('Werkzeug bestellen'); await page.screenshot({ path: info.outputPath('werkbank.png') });
+  await page.keyboard.press('f', { delay: 80 }); await expect(page.locator('#karte h2')).toHaveText('Werkzeug bestellen'); await page.screenshot({ path: info.outputPath('werkbank.png') });
   await page.keyboard.press('8'); await expect(page.locator('#karte')).toBeVisible(); expect((await state(page)).owned).toEqual([]);
   await page.keyboard.press('3'); await expect(page.locator('#schleier')).toBeHidden(); expect(await state(page)).toMatchObject({ owned: ['kanne'], money: 40 });
 });

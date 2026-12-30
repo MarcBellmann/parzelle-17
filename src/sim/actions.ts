@@ -51,9 +51,6 @@ function oneTile(s: View, x: number, y: number): Action | null {
   const t = tileAt(x, y), at = `${s.tool}:${x}:${y}`;
   if (t === 'bau') {
     const c = cellAt(s, x, y)!;
-    if (c.ground === 'grill' && s.tool !== 'bauen') return s.grilled || s.party || resting(s) ? null : { key: 'grill', what: { do: 'grillen' }, time: 0, once: true, run: s => { s.cards.push(grillCard(s.money)); } };
-    if (c.ground === 'feuer' && s.tool !== 'bauen') return s.party || s.minute < FIRE_FROM || s.money < FIRE_COST ? null : { key: 'feuer', what: { do: 'feuer' }, time: 0, once: true, run: s => { s.cards.push(fireCard(fireBan(s))); } };
-    if (c.ground === 'werkbank' && s.tool !== 'bauen') return { key: 'werkbank', what: { do: 'werkbank' }, time: 0, once: true, run: s => { s.cards.push(workbenchCard(s.money, s.owned)); } };
     if (s.tool === 'hacke' || s.tool === 'bauen') {
       const h = houseAt(s, x, y, false);
       if (h && !h.built) { const b = BUILDS.find(b => b.id === `haus${h.size}`)!; if (s.money >= b.cost) return { key: at, what: { do: 'geplantesHaus', build: b.id, cost: b.cost }, time: b.time, run: s => { pay(s, b.id); houseAt(s, x, y, false)!.built = true; } }; }
@@ -80,7 +77,8 @@ function oneTile(s: View, x: number, y: number): Action | null {
     const i = x - HEDGE.x;
     if (s.hedge[i] > 120) return { key: at, what: { do: 'schneiden', shears: shears(s) }, time: { motor: 1, akku: 1.5, hand: 4 }[shears(s)], noisy: s.motor, run: s => { s.hedge[i] = 115; } };
   }
-  if (cellAt(s, x, y)?.ground === 'tonne' && s.can < canMax(s) && !has(s, 'schlauch')) return { key: at, what: { do: 'fuellen' }, time: 1, run: s => { s.can = canMax(s); } };
+  // Mit leerer Kanne ist an der Tonne eindeutig, was gemeint ist. Sonst füllt man mit der Taste für Gegenstände.
+  if (s.tool === 'kanne' && s.can === 0) return refill(s, x, y);
   return null;
 }
 const tooClose = (s: View, x: number, y: number) => Math.abs(s.player.x - x - 0.5) < 0.8 && Math.abs(s.player.y - y - 0.5) < 0.8;
@@ -106,12 +104,33 @@ function buildHere(s: View, x: number, y: number, key: string): Action | null {
   if (c.ground === id || c.plant || s.money < cost || (BLOCKING.includes(id) && (tooClose(s, x, y) || houseAt(s, x, y, false)))) return null;
   return { key, what: { do: 'anlegen', build: id, cost }, time: b.time, once: BLOCKING.includes(id), run: s => { pay(s, id); Object.assign(cellAt(s, x, y)!, { ground: id, plan: null, weed: false, trampled: 0, harvested: null }); } };
 }
-/** Was würde die Handlungstaste gerade tun? */
+const refill = (s: View, x: number, y: number): Action | null => (cellAt(s, x, y)?.ground === 'tonne' && s.can < canMax(s) && !has(s, 'schlauch') ? { key: `fuellen:${x}:${y}`, what: { do: 'fuellen' }, time: 1, run: s => { s.can = canMax(s); } } : null);
+/** Was tut das Werkzeug gerade? (Taste E) */
 export function action(s: View): Action | null {
-  const { x, y } = target(s), t = tileAt(x, y), onTile = tileAction(s, x, y);
-  if (onTile) return onTile;
-  const near = Math.hypot(s.horst.x - s.player.x, s.horst.y - s.player.y) < 2.6;
-  if (t === 'tor' && !(near && !s.chatted)) return { key: 'tor', what: { do: 'feierabend' }, time: 0, once: true, run: s => { s.cards.push({ id: 'heim', acts: ['ja', 'nein'] }); } };
-  if (near) return { key: 'horst', what: { do: 'reden' }, time: 0, once: true, run: s => { s.cards.push(s.chatted ? info({ id: 'schonGeredet' }) : horstCard(s.money >= 2, s.bouquets > 0)); } };
-  return null;
+  const { x, y } = target(s);
+  return tileAction(s, x, y);
+}
+/** Was lässt sich an dieser Kachel ohne Werkzeug benutzen? */
+function thing(s: View, x: number, y: number): Action | null {
+  const g = cellAt(s, x, y)?.ground;
+  if (g === 'grill') return s.grilled || s.party || resting(s) ? null : { key: 'grill', what: { do: 'grillen' }, time: 0, once: true, run: s => { s.cards.push(grillCard(s.money)); } };
+  if (g === 'feuer') return s.party || s.minute < FIRE_FROM || s.money < FIRE_COST ? null : { key: 'feuer', what: { do: 'feuer' }, time: 0, once: true, run: s => { s.cards.push(fireCard(fireBan(s))); } };
+  if (g === 'werkbank') return { key: 'werkbank', what: { do: 'werkbank' }, time: 0, once: true, run: s => { s.cards.push(workbenchCard(s.money, s.owned)); } };
+  return refill(s, x, y);
+}
+export interface Interaction extends Action { at?: { x: number; y: number } }
+/** Was steht hier zum Benutzen? (Taste F) Zuerst, was man ansieht, dann Horst und das Tor, dann das Nächste in Reichweite. */
+export function interaction(s: View): Interaction | null {
+  const f = facing(s), p = s.player, seen = thing(s, f.x, f.y);
+  if (seen) return { ...seen, at: f };
+  const near = Math.hypot(s.horst.x - p.x, s.horst.y - p.y) < 2.6;
+  const talk: Interaction = { key: 'horst', what: { do: 'reden' }, time: 0, once: true, run: s => { s.cards.push(s.chatted ? info({ id: 'schonGeredet' }) : horstCard(s.money >= 2, s.bouquets > 0)); } };
+  if (near && !s.chatted) return talk;
+  if (tileAt(f.x, f.y) === 'tor') return { key: 'tor', what: { do: 'feierabend' }, time: 0, once: true, at: f, run: s => { s.cards.push({ id: 'heim', acts: ['ja', 'nein'] }); } };
+  let best: Interaction | null = null, d = REACH;
+  for (let y = Math.floor(p.y) - 2; y <= Math.floor(p.y) + 2; y++) for (let x = Math.floor(p.x) - 2; x <= Math.floor(p.x) + 2; x++) {
+    const e = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y), a = e <= d ? thing(s, x, y) : null;
+    if (a) { best = { ...a, at: { x, y } }; d = e; }
+  }
+  return best ?? (near ? talk : null);
 }

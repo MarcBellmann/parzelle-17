@@ -1,4 +1,4 @@
-import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, checks, cropArea, maxHedge, monthOf, resting, timing, type PlantId, type View } from '../sim';
+import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, interaction, checks, cropArea, maxHedge, monthOf, resting, timing, type PlantId, type View } from '../sim';
 import { icon } from '../game/art';
 import { actionText, hint, sowingAdvice } from '../text/hints';
 import { checkName, checkValue } from '../text/checks';
@@ -49,8 +49,8 @@ export function drawHud(s: View, note: string, menu: Menu | null, inHand: Choice
       box.replaceChildren(...(menu.slot === 'saat' ? [tabs] : []), groups, info, el('p', `Umschalt + ${SLOTS.length + 1} bis ${SLOTS.length + FAVORITES} merkt sich, was du gerade benutzt.`, 'info'));
     }
   }
-  const a = action(s), advice = sowingAdvice(s);
-  const text = s.cards.length ? '' : note ? note : [a ? `E halten: ${actionText(a.what)}` : hint(s), advice, !menu && hasMenu(slotOf(s.tool)) ? 'Q: Auswahl' : ''].filter(Boolean).join(' · ');
+  const a = action(s), use = interaction(s), advice = sowingAdvice(s);
+  const text = s.cards.length ? '' : note ? note : [a ? `E halten: ${actionText(a.what)}` : hint(s), advice, use ? `F: ${actionText(use.what)}` : '', !menu && hasMenu(slotOf(s.tool)) ? 'Q: Auswahl' : ''].filter(Boolean).join(' · ');
   if (changed('hinweis', text)) $('hinweis').textContent = text;
 }
 

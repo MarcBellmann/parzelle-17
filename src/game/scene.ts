@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
+import { CATCH, COLS, GATE_X, HEDGE, HEDGE_MAX, PLANTS, ROWS, TRAMPLED, VIEW, action, interaction, castRay, cellPos, hidden, horstBusy, houseSpot, inBuild, shaded, target, tileAt, type Ground, type View } from '../sim';
 import { T, makeArt } from './art';
 
 const GROUND: Record<Ground, string> = { wild: 'wild0', gras: 'gras1', beet: 'beet', weg: 'platte', blumen: 'blumen', tonne: 'platte', kompost: 'gras0', grill: 'platte', feuer: 'platte', werkbank: 'platte' };
@@ -97,12 +97,14 @@ export class Garten extends Phaser.Scene {
     this.alert.setText(s.suspicion > 0 ? '?' : s.minute < s.distractedUntil && !s.party ? '…' : s.minute < s.noiseUntil ? '!' : '').setPosition(h.x * T, h.y * T - 19);
 
     this.marks.clear();
-    const a = action(s), t = target(s), kind = tileAt(t.x, t.y);
+    const a = action(s), use = interaction(s), t = target(s), kind = tileAt(t.x, t.y);
     const building = s.tool === 'bauen';
     this.drawHouses(s, building);
     if (!(building && s.build.startsWith('haus')) && (a || kind === 'bau')) this.marks.lineStyle(1, a ? 0xffffff : 0x22301f, a ? 0.95 : 0.4).strokeRect(t.x * T + 0.5, t.y * T + 0.5, T - 1, T - 1);
     const bar = (x: number, y: number, k: number, color: number) => { this.marks.fillStyle(0x22301f, 0.85).fillRect(x * T - 9, y * T, 18, 4).fillStyle(color, 1).fillRect(x * T - 8, y * T + 1, 16 * Math.min(1, k), 2); };
-    if (a && s.work.t > 0 && a.time) bar(p.x, p.y - 1.7, s.work.t / a.time, 0xffe37a);
+    if (use?.at) this.marks.lineStyle(1, 0xffe37a, 0.9).strokeRect(use.at.x * T + 1.5, use.at.y * T + 1.5, T - 3, T - 3);
+    const doing = [a, use].find(o => o?.key === s.work.key);
+    if (doing?.time && s.work.t > 0) bar(p.x, p.y - 1.7, s.work.t / doing.time, 0xffe37a);
     if (s.suspicion > 0) bar(h.x, h.y - 2.6, s.suspicion / CATCH, 0xff5a42);
     const m = s.minute;
     if (m < 600) this.light.setFillStyle(0xbcd4ff, (0.16 * (600 - m)) / 120);

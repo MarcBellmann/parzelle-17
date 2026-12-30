@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GOALS, PLANTS, PLANT_IDS, action, castRay, checks, choose, command, cropArea, factors, goalsMet, hidden, load, maxHedge, newGame, planAt, seedCost, shaded, step, target, timing, type PlantId, type State, type UpgradeId } from '../src/sim';
+import { GOALS, PLANTS, PLANT_IDS, action, castRay, checks, choose, command, cropArea, factors, goalsMet, hidden, interaction, load, maxHedge, newGame, planAt, seedCost, shaded, step, target, timing, type PlantId, type State, type UpgradeId } from '../src/sim';
 import { fireCard, grillCard, horstCard, workbenchCard } from '../src/sim/cards';
 import { endDay } from '../src/sim/day';
 import { sees } from '../src/sim/sight';
@@ -126,7 +126,7 @@ describe('Hof und Werkbank', () => {
   test('Werkbank und letzte Tonne bleiben, eine zweite macht die erste frei', () => {
     const s = fresh(); expect(planAt(s, 8, 4, 'entfernen')).not.toBe(''); expect(planAt(s, 9, 4, 'beet')).not.toBe(''); cell(s, 15, 8).ground = 'tonne'; expect(planAt(s, 9, 4, 'entfernen')).toBe('');
   });
-  test('vom Hof aus: Wasser holen und Werkbank öffnen', () => { const s = fresh(); s.can = 0; s.tool = 'kanne'; face(s, 9, 4); run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); s.tool = 'korb'; face(s, 8, 4); run(s, 0.05); run(s, 0.1, { work: true }); expect(s.cards[0].id).toBe('werkbank'); });
+  test('vom Hof aus: Wasser holen und Werkbank öffnen', () => { const s = fresh(); s.can = 0; s.tool = 'kanne'; face(s, 9, 4); run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); face(s, 8, 4); run(s, 0.05); run(s, 0.1, { use: true }); expect(s.cards[0].id).toBe('werkbank'); });
   test('zu teuer heißt nicht wählbar', () => { const s = fresh(); buy(s, 'schlauch'); expect(s.owned).toEqual([]); expect(s.money).toBe(30); buy(s, 'kanne'); expect(s.owned).toEqual(['kanne']); expect(s.money).toBe(0); expect(s.can).toBe(CAN * 2); });
   test('Schlauch gießt drei Beete ohne Kanne', () => { const s = rich(); buy(s, 'schlauch'); s.can = 0; const c = [9, 10, 11, 12].map(x => sow(s, x, 6, 'salat')); s.tool = 'kanne'; face(s, 10, 6); run(s, 0.05); run(s, 0.4, { work: true }); expect(c.map(c => c.wet)).toEqual([true, true, true, false]); });
   test('Säleiste bezahlt jedes Beet und überzieht nie', () => { const s = rich(); buy(s, 'sae'); s.money = 2; s.seedKind = 'moehre'; s.tool = 'saat'; face(s, 10, 6); run(s, 0.05); run(s, 0.65, { work: true }); expect(s.money).toBe(0); expect(s.cells.filter(c => c.plant).length).toBe(2); });
@@ -149,7 +149,7 @@ describe('Blumen, Grill und Feuer', () => {
     const s = fresh(12); sow(s, 9, 6, 'ringelblume').age = 9; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true }); expect(s.bouquets).toBe(1);
     s.cards = [horstCard(false, true)]; choose(s, 2); expect(s.bouquets).toBe(0); expect(s.peace).toBe(62); expect(s.money).toBe(30);
   });
-  const party = (ground: 'grill' | 'feuer', minute: number) => { const s = fresh(6); s.weather.fill('mild'); s.minute = minute; cell(s, 15, 7).ground = ground; face(s, 15, 7); s.tool = 'korb'; run(s, 0.1, { work: true }); return s; };
+  const party = (ground: 'grill' | 'feuer', minute: number) => { const s = fresh(6); s.weather.fill('mild'); s.minute = minute; cell(s, 15, 7).ground = ground; face(s, 15, 7); run(s, 0.1, { use: true }); return s; };
   test('Bratwurst: alle kommen, Horst schaut nicht mehr', () => {
     const s = party('grill', 960); s.inspections = 2; expect(s.cards[0].id).toBe('grillen'); choose(s, 0); s.cards = []; expect(s.money).toBe(24); expect(s.peace).toBe(60); run(s, 25);
     expect(Math.hypot(s.horst.x - 15.5, s.horst.y - 7.5)).toBeLessThan(2); expect(s.guests).toHaveLength(2); expect(sees(s, 14.5, 9)).toBe(false);
@@ -161,6 +161,20 @@ describe('Blumen, Grill und Feuer', () => {
   }, 20000);
   test('Feuer bei Trockenheit kann einen Vermerk bringen', () => { let n = 0; for (let i = 0; i < 40; i++) { const s = newGame(i * 31); s.day = 14; s.weather.fill('trocken'); cell(s, 15, 7).ground = 'feuer'; s.cards = [fireCard(true)]; choose(s, 0); n += s.file; } expect(n).toBeGreaterThan(15); expect(n).toBeLessThan(40); });
   test('ohne Geld bleibt nur „Doch nicht“', () => { const s = fresh(); s.money = 0; s.cards = [grillCard(0)]; choose(s, 0); expect(s.money).toBe(0); expect(s.party).toBeNull(); });
+});
+
+describe('Arbeiten und Benutzen sind getrennt', () => {
+  const beside = (g: 'grill' | 'feuer' | 'werkbank' | 'tonne') => { const s = fresh(6); s.minute = 1100; cell(s, 15, 8).ground = g; sow(s, 16, 8, 'salat'); Object.assign(s.player, { x: 16, y: 9.3, fx: 0, fy: -1 }); s.tool = 'kanne'; s.can = 5; return s; };
+  test.each(['grill', 'feuer', 'werkbank', 'tonne'] as const)('Gießen neben %s: E gießt, F benutzt', g => {
+    for (const x of [15.6, 15.9, 16.4]) { const s = beside(g); s.player.x = x; run(s, 2, { work: true }); expect(s.cards).toEqual([]); expect(cell(s, 16, 8).wet).toBe(true); expect(s.can).toBe(4); }
+    const s = beside(g); run(s, 1.1, { use: true }); expect(cell(s, 16, 8).wet).toBe(false); if (g === 'tonne') expect(s.can).toBe(CAN); else expect(s.cards).toHaveLength(1);
+  });
+  test('E redet nicht mit Horst und geht nicht nach Hause', () => {
+    const s = fresh(); Object.assign(s.player, { x: 12.5, y: 11.6, fx: 0, fy: 1 }); run(s, 0.5, { work: true }); expect(s.cards).toEqual([]); run(s, 0.05); run(s, 0.1, { use: true }); expect(s.cards[0].id).toBe('heim');
+    s.cards = []; Object.assign(s.horst, { x: 12.5, y: 13.6 }); expect(interaction(s)?.key).toBe('horst'); run(s, 0.5, { work: true }); expect(s.cards).toEqual([]);
+  });
+  test('mit leerer Kanne füllt auch E', () => { const s = beside('tonne'); s.can = 0; run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); });
+  test('gehaltenes F öffnet nichts ein zweites Mal', () => { const s = beside('werkbank'); run(s, 0.1, { use: true }); s.cards = []; run(s, 1, { use: true }); expect(s.cards).toEqual([]); });
 });
 
 describe('Feldauswahl', () => {
@@ -220,7 +234,7 @@ describe('Horst', () => {
   });
   test('ein Plausch lenkt ab', () => {
     const s = fresh(3); low(s); atGate(s); s.player.fy = 1; s.player.y = 11.4;
-    run(s, 0.1, { work: true }); expect(s.cards[0].id).toBe('horst'); choose(s, 0); expect(sees(s, 12.5, 11)).toBe(false);
+    run(s, 0.1, { use: true }); expect(s.cards[0].id).toBe('horst'); choose(s, 0); expect(sees(s, 12.5, 11)).toBe(false);
   });
 });
 

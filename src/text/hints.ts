@@ -50,7 +50,7 @@ export function hint(s: View): string {
   if (c.plan) return s.tool === 'hacke' ? 'Dafür reicht das Geld noch nicht, oder du stehst im Weg.' : 'Hier ist etwas geplant. Bauen mit der Hacke.';
   if (c.ground === 'wild') return 'Verwildert. Mit der Hacke wird ein Beet daraus.' + shade;
   if (c.weed) return 'Unkraut bremst das Wachstum. Hacke oder Ernten (2) hilft.';
-  if (s.tool === 'kanne' && s.can === 0 && !has(s, 'schlauch')) return 'Die Kanne ist leer. Die Tonne steht auf dem Hof vor der Laube.';
+  if (s.tool === 'kanne' && s.can === 0 && !has(s, 'schlauch')) return 'Die Kanne ist leer. Die Tonne steht auf dem Hof vor der Laube, füllen mit F.';
   if (s.tool === 'saat' && !c.plant && c.ground === 'beet' && s.money < seedCost(s, s.seedKind)) return 'Dafür reicht das Geld nicht.';
   if (c.plant) {
     const p = PLANTS[c.plant], f = factors(s, x, y, c.plant).map(factorText);

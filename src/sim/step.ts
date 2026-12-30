@@ -1,5 +1,5 @@
 /** Ein Zeitschritt: laufen, arbeiten, Horst, Uhr. */
-import { action, walkable } from './actions';
+import { action, interaction, walkable } from './actions';
 import { endDay } from './day';
 import { TRAMPLED, cellAt } from './garden';
 import { moveHorst, warn } from './horst';
@@ -8,8 +8,8 @@ import { closing, has, resting } from './queries';
 import { seesPlayer } from './sight';
 import { CATCH, END, START, clamp, type State } from './state';
 
-export interface Input { dx: number; dy: number; work: boolean; duck: boolean }
-export const IDLE: Input = { dx: 0, dy: 0, work: false, duck: false };
+export interface Input { dx: number; dy: number; work: boolean; use: boolean; duck: boolean }
+export const IDLE: Input = { dx: 0, dy: 0, work: false, use: false, duck: false };
 export function step(s: State, rawDt: number, input: Input) {
   if (s.cards.length || s.over) { s.locked = true; s.noisy = false; s.player.moving = false; return; }
   const dt = clamp(rawDt, 0, 0.1), p = s.player; // Aussetzer dürfen nichts überspringen
@@ -30,8 +30,8 @@ export function step(s: State, rawDt: number, input: Input) {
   if (under?.ground === 'beet' && !has(s, 'bretter')) under.trampled = Math.min(TRAMPLED, under.trampled + dt);
 
   s.noisy = false;
-  if (!input.work) s.locked = false;
-  const a = input.work && !s.locked ? action(s) : null;
+  if (!input.work && !input.use) s.locked = false;
+  const a = s.locked ? null : input.use ? interaction(s) : input.work ? action(s) : null;
   if (!a) s.work = { key: '', t: 0 };
   else {
     if (s.work.key !== a.key) s.work = { key: a.key, t: 0 };

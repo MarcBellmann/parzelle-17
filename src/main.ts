@@ -23,7 +23,7 @@ const keys = new Set<string>();
 const down = (...c: string[]) => c.some(k => keys.has(k));
 const input = (): Input => ({
   dx: Number(down('ArrowRight', 'KeyD')) - Number(down('ArrowLeft', 'KeyA')), dy: Number(down('ArrowDown', 'KeyS')) - Number(down('ArrowUp', 'KeyW')),
-  work: down('KeyE', 'Space'), duck: down('ShiftLeft', 'ShiftRight'),
+  work: down('KeyE', 'Space'), use: down('KeyF'), duck: down('ShiftLeft', 'ShiftRight'),
 });
 
 let answer: ((i: number) => void) | null = null, options = 0;
@@ -77,9 +77,9 @@ addEventListener('keydown', e => {
   const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code), num = n ? Number(n[1]) - 1 : -1;
   if (e.code === 'KeyK' && reading) { answer?.(0); return; }
   if (answer) { // Nur ein neuer Tastendruck beantwortet eine Karte, nie eine gehaltene Taste.
-    if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) { if (e.code !== 'KeyE') { if (e.code === 'Space' && e.target instanceof HTMLButtonElement) e.target.click(); return; } }
+    if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) { if (e.code !== 'KeyE' && e.code !== 'KeyF') { if (e.code === 'Space' && e.target instanceof HTMLButtonElement) e.target.click(); return; } }
     if (num >= 0 && num < options) { e.preventDefault(); answer(num); }
-    else if (['Enter', 'KeyE', 'Space'].includes(e.code) && (options === 1 || shown === 'pause')) { e.preventDefault(); answer(0); }
+    else if (['Enter', 'KeyE', 'KeyF', 'Space'].includes(e.code) && (options === 1 || shown === 'pause')) { e.preventDefault(); answer(0); }
     return;
   }
   note = '';
@@ -91,7 +91,7 @@ addEventListener('keydown', e => {
   if (menu && n) { const hit = entries(s, menu).find(x => x.key === n[1]); if (hit) { take(hit.choice); return; } if (num < SLOTS.length && SLOTS[num] !== menu.slot) return; }
   if (SLOTS[num]) { useSlot(SLOTS[num], false); return; }
   if (favorites[favorite] !== undefined) { useFavorite(favorite, false); return; }
-  if (['KeyE', 'Space'].includes(e.code)) menu = null;
+  if (['KeyE', 'KeyF', 'Space'].includes(e.code)) menu = null;
   keys.add(e.code);
 });
 addEventListener('keyup', e => { keys.delete(e.code); });
