@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { PLANT_IDS, newGame } from '../src/sim';
 import { LOOKS, person, plant } from '../src/game/figures';
+import { greenhouse } from '../src/game/greenhouse';
 import { Ground } from '../src/game/ground';
 import { hedges } from '../src/game/hedges';
 import { sun } from '../src/game/light';
@@ -13,6 +14,9 @@ test('jede Pflanze sieht in jeder ihrer fünf Stufen anders aus', () => {
   for (const id of PLANT_IDS) { const all = [0, 1, 2, 3, 4].map(g => plant(id, g).d); for (const d of all) expect(filled(d), id).toBe(true); for (let g = 1; g < 5; g++) expect(same(all[g], all[g - 1]), `${id} ${g}`).toBe(false); }
 });
 test('ausgewachsene Pflanzen sind untereinander verschieden', () => { const seen = new Set(PLANT_IDS.map(id => Buffer.from(plant(id, 4).d.buffer).toString('base64'))); expect(seen.size).toBe(PLANT_IDS.length); });
+test('durch das Gewächshaus sieht man hindurch, sein Rahmen ist fest', () => {
+  for (const n of [2, 3]) { const d = greenhouse(n).d, a = Array.from({ length: d.length / 4 }, (_, i) => d[i * 4 + 3]), glass = a.filter(v => v > 0 && v < 180).length, solid = a.filter(v => v === 255).length; expect(glass).toBeGreaterThan(solid * 0.6); expect(solid).toBeGreaterThan(200); }
+});
 test('Figuren bewegen beim Laufen die Beine', () => { for (const l of Object.values(LOOKS)) for (const d of ['v', 'h', 's'] as const) expect(same(person(l, d, 1).d, person(l, d, 3).d)).toBe(false); });
 
 describe('Boden', () => {

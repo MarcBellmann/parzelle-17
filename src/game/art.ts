@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { PLANT_IDS } from '../sim';
 import { LOOKS, house, person, plant, weeds } from './figures';
+import { greenhouse, plinth } from './greenhouse';
 import { Pix, ramp, rgb } from './pix';
 /** Einfache Dinge und Symbole entstehen aus Rechtecken: [Farbe, x, y, Breite, Höhe]. */
 type R = [string, number, number, number, number];
@@ -15,6 +16,7 @@ function all() {
   for (const id of PLANT_IDS) for (let g = 0; g < 5; g++) m.set(`${id}-${g}`, plant(id, g));
   for (const [k, look] of Object.entries(LOOKS)) for (const d of ['v', 'h', 's'] as const) for (let f = 0; f < 4; f++) m.set(`${k}-${d}${f}`, person(look, d, f));
   m.set('unkraut', weeds());
+  for (const n of [2, 3]) { m.set(`haus${n}`, greenhouse(n)); m.set(`i-haus${n}`, greenhouse(n, true)); m.set(`sockel${n}`, plinth(n)); }
   m.set('laube', house(66, 60, ramp('#6a3f22', '#8f5c35', '#a97145', '#c08a5a'), ramp('#6e2219', '#963427', '#b34838', '#cc6450'), true));
   m.set('laube2', house(50, 46, ramp('#4c5b66', '#697c88', '#8196a2', '#a3b5be'), ramp('#2c353b', '#3f4a52', '#53616a', '#6d7c85'), false));
   return m;
@@ -72,7 +74,6 @@ function sprites(tex: Tex) {
   tex('i-korb', 16, 16, [['#a9743c', 2, 7, 12, 7], ['#c98f50', 2, 7, 12, 1], ['#8a5c2c', 2, 10, 12, 1], ['#8a5c2c', 2, 12, 12, 1], ['#a9743c', 3, 3, 1, 4], ['#a9743c', 12, 3, 1, 4], ['#a9743c', 4, 2, 8, 1], ['#ef8a2b', 5, 5, 2, 2], ['#62a64c', 8, 4, 3, 3]]);
   tex('i-bauen', 16, 16, [...[0, 1, 2, 3, 4, 5, 6, 7].map((i): R => [W, 2 + i, 13 - i, 2, 2]), ['#6b747b', 7, 1, 5, 4], [S, 9, 4, 5, 4], [H, 8, 2, 2, 1]]);
   tex('i-kalender', 16, 16, [['#fbfaf3', 2, 3, 12, 11], ['#a5321f', 2, 3, 12, 3], ['#22301f', 4, 1, 1, 3], ['#22301f', 11, 1, 1, 3], ...[0, 1, 2, 3, 4, 5].map((i): R => [i % 4 ? '#aab89c' : '#4f8f45', 4 + (i % 3) * 3, 8 + Math.floor(i / 3) * 3, 2, 2])]);
-  for (const n of [2, 3]) tex(`haus${n}`, 16, 16, [['#cfe9ef', 1, 4, 14, 11], ['#f7fbf9', 1, 3, 14, 1], ['#7fa9b5', 1, 14, 14, 1], ...Array.from({ length: n + 1 }, (_, i): R => ['#7fa9b5', 1 + Math.round((i * 13) / n), 4, 1, 10]), ['#7fa9b5', 1, 8, 14, 1], ['#62a64c', 4, 11, 3, 3], ['#62a64c', 9, 10, 3, 4]]);
   tex('entfernen', 16, 16, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((i): R[] => [['#a5321f', 3 + i, 3 + i, 2, 2], ['#a5321f', 12 - i, 3 + i, 2, 2]]));
   
 }

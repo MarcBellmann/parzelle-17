@@ -19,7 +19,7 @@ export const available = (s: View, c: Choice) => (c.shears === 'motor' ? s.day >
 export const commands = (c: Choice): Command[] => [
   { do: 'werkzeug', tool: c.tool }, ...(c.plant ? [{ do: 'saatgut', plant: c.plant } as const] : []), ...(c.build ? [{ do: 'bauteil', build: c.build } as const] : []), ...(c.shears ? [{ do: 'schere', shears: c.shears } as const] : []),
 ];
-const BUILD_ICONS: Record<BuildId, string> = { beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen', tonne: 'tonne', kompost: 'kiste', grill: 'grill', feuer: 'feuer', haus2: 'haus2', haus3: 'haus3', entfernen: 'entfernen' };
+const BUILD_ICONS: Record<BuildId, string> = { beet: 'beet', weg: 'platte', mulch: 'mulch', blumen: 'blumen', tonne: 'tonne', kompost: 'kiste', grill: 'grill', feuer: 'feuer', haus2: 'i-haus2', haus3: 'i-haus3', entfernen: 'entfernen' };
 export function look(s: View, c: Choice): { name: string; icon: string } {
   if (c.plant) return { name: PLANT_NAMES[c.plant], icon: `${c.plant}-4` };
   if (c.build) return { name: BUILD_TEXT[c.build].name.replace('Gewächshaus', 'Glashaus'), icon: BUILD_ICONS[c.build] };

@@ -13,7 +13,7 @@ const THING: Partial<Record<Ground, string>> = { tonne: 'tonne', kompost: 'kiste
 /** Zeichnet den Zustand. Trifft selbst keine Spielentscheidungen. */
 export class Garten extends Phaser.Scene {
   private fields: Record<'steps' | 'thing' | 'plant' | 'weed' | 'plan', Phaser.GameObjects.Image>[] = [];
-  private glass!: Phaser.GameObjects.Graphics; private draft!: Phaser.GameObjects.Graphics;
+  private houses: { base: Phaser.GameObjects.Image; roof: Phaser.GameObjects.Image }[] = []; private draft!: Phaser.GameObjects.Graphics;
   private hedge: (Phaser.GameObjects.Image | null)[] = [];
   private me!: Phaser.GameObjects.Image; private horst!: Phaser.GameObjects.Image; private note!: Phaser.GameObjects.Image;
   private guests: Phaser.GameObjects.Image[] = []; private flame!: Phaser.GameObjects.Image; private glow!: Phaser.GameObjects.Graphics;
@@ -47,7 +47,7 @@ export class Garten extends Phaser.Scene {
     this.guests = ['yildiz', 'jonas'].map(k => this.add.image(0, 0, `${k}-v0`).setOrigin(0.5, 0.95));
     this.flame = this.add.image(0, 0, 'flamme0').setOrigin(0.5, 1); this.glow = this.add.graphics().setDepth(810).setBlendMode(Phaser.BlendModes.ADD);
     this.alert = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '16px', fontStyle: 'bold', color: '#fff', stroke: '#a5321f', strokeThickness: 4, resolution: 3 }).setOrigin(0.5, 1).setDepth(950);
-    this.glass = this.add.graphics().setDepth(780); this.draft = this.add.graphics().setDepth(790);
+    this.draft = this.add.graphics().setDepth(790);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.point(p, true)); this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) this.point(p, false); });
     this.fx = this.add.graphics().setDepth(700); this.grade = this.add.rectangle(0, 0, COLS * T, ROWS * T, 0xffffff, 0).setOrigin(0).setDepth(799).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.rain = this.add.graphics().setDepth(805);
@@ -133,6 +133,7 @@ export class Garten extends Phaser.Scene {
     const mid = (f: Phaser.GameObjects.Image, depth: number): Caster => ({ key: f.texture.key, x: f.x + f.width * (0.5 - f.originX), base: f.y, depth });
     const moving: Caster[] = [];
     this.fields.forEach((f, i) => { const { x, y } = cellPos(i); if (f.thing.visible) moving.push({ key: f.thing.texture.key, x: (x + 0.5) * T, base: (y + 1) * T - 1, depth: 6 }); if (f.plant.visible) moving.push({ key: f.plant.texture.key, x: (x + 0.5) * T, base: (y + 1) * T - 2 }); });
+    for (const h of s.houses) if (h.built) moving.push({ key: `haus${h.size}`, x: (h.x + h.size / 2) * T, base: (h.y + h.size) * T - 1 });
     for (const { img } of this.crops) if (img.visible) moving.push(mid(img, 0));
     for (const m of [this.me, this.horst, ...this.guests]) if (m.visible) moving.push({ key: m.texture.key, x: m.x, base: m.y });
     this.shadows.draw(s.hedge.map(h => Number(h > HEDGE_MAX)).join(''), () => [
@@ -149,6 +150,7 @@ export class Garten extends Phaser.Scene {
     this.grade.setFillStyle(wet ? 0xb4c4d4 : cool ? Phaser.Display.Color.GetColor(255 - 34 * cool, 255 - 16 * cool, 255) : Phaser.Display.Color.GetColor(255, 255 - 30 * warm, 255 - 80 * warm), 1);
     // Abends brennt in den Lauben Licht
     const lamp = Math.max(0, Math.min(1, (m - 1110) / 60)); if (lamp) for (const [x, y] of [[8.7, 2.85], [3, 3.1], [24, 3.1]]) for (const r of [22, 13, 7]) this.glow.fillStyle(0xffc65a, 0.09 * lamp).fillCircle(x * T, y * T, r);
+    if (lamp) for (const h of s.houses) if (h.built) for (const r of [1.1, 0.75, 0.4]) this.glow.fillStyle(0xffd27a, 0.07 * lamp).fillCircle((h.x + h.size / 2) * T, (h.y + h.size / 2) * T, r * h.size * T * 0.6);
     // Reifes funkelt
     s.cells.forEach((c, i) => {
       if (!c.plant || c.age < PLANTS[c.plant].ripe) return; const q = this.calm ? 0.5 : (time / 2600 + hash(i, 5, 65)) % 1 * 4; if (q > 1) return;
@@ -164,21 +166,33 @@ export class Garten extends Phaser.Scene {
     // Rauch aus dem Schornstein, solange es kühl ist
     for (let i = 0; i < 7; i++) { const q = (time / 3400 + i / 7) % 1; g.fillStyle(0xf0efe8, 0.3 * (1 - q)).fillCircle(9.15 * T + q * 16 + Math.sin(q * 7 + i) * 3, 7 - q * 26 + 4, 2 + q * 5); }
     if (wet) for (let i = 0; i < 46; i++) { const q = (time / 420 + hash(i, 2, 61)) % 1, n = Math.floor(time / 420 + hash(i, 2, 61)); g.lineStyle(1, 0xe2f1ff, 0.55 * (1 - q)).strokeEllipse(hash(i, n, 62) * COLS * T, hash(i, n, 63) * ROWS * T, 1 + q * 6, 0.6 + q * 3); }
+    // Regen läuft am Glas herunter
+    if (wet) s.houses.forEach((h, n) => { if (h.built) for (let i = 0; i < h.size * 5; i++) { const q = (time / 1500 + hash(i, n, 66)) % 1, x = Math.floor(hash(i, n, 67) * (h.size * T - 4)) + 2; g.fillStyle(0xeaf7ff, 0.75 * (1 - q)).fillRect(h.x * T + x, Math.round((h.y + q * (h.size - 0.7)) * T), 1, 3); } });
     // Staub beim Laufen, Spritzer und Krümel bei der Arbeit
     if (p.moving) for (let i = 0; i < 3; i++) { const q = (time / 420 + i / 3) % 1; g.fillStyle(0xe6d8b4, 0.4 * (1 - q)).fillCircle(p.x * T - p.fx * (4 + q * 9), p.y * T + 3 - p.fy * (2 + q * 8) - q * 3, 1 + q * 2); }
     if (s.work.t > 0) { const [, kx, ky] = s.work.key.split(':').map(Number), t = Number.isFinite(kx) ? { x: kx, y: ky } : target(s), X = (t.x + 0.5) * T, Y = (t.y + 0.6) * T, col = s.tool === 'kanne' ? 0x9fd8f5 : s.tool === 'schere' ? 0x74b05a : s.tool === 'hacke' || s.tool === 'bauen' ? 0x8a5f40 : 0xf3e08a;
       for (let i = 0; i < 12; i++) { const q = (time / 480 + i / 12) % 1, a = hash(i, 3, 64) * 6.28, d = 3 + hash(i, 4, 64) * 8; g.fillStyle(col, 1 - q * 0.6).fillRect(Math.round(X + Math.cos(a) * d * q), Math.round(Y + Math.sin(a) * d * 0.5 * q - Math.sin(q * 3.14) * 9), 2, 2); } }
   }
 
+  private house(i: number) {
+    return this.houses[i] ??= { base: this.add.image(0, 0, 'sockel2').setOrigin(0).setDepth(2.2), roof: this.add.image(0, 0, 'haus2').setOrigin(0, 1) };
+  }
   private drawHouses(s: View, plan: boolean) {
-    const g = this.glass.clear(), d = this.draft.clear().setAlpha(0.9), inside = (h: View['houses'][number]) => s.player.x > h.x - 0.4 && s.player.x < h.x + h.size + 0.4 && s.player.y > h.y - 0.4 && s.player.y < h.y + h.size + 0.9;
-    for (const h of s.houses) {
-      const x = h.x * T, y = h.y * T, w = h.size * T;
-      if (!h.built) { d.fillStyle(0x9fc4ff, 0.25).fillRect(x, y, w, w).lineStyle(1, 0xffffff, 0.9).strokeRect(x + 0.5, y + 0.5, w - 1, w - 1); continue; }
-      g.fillStyle(0xdff3f7, inside(h) || plan ? 0.12 : 0.3).fillRect(x, y - 5, w, w + 5).lineStyle(1, 0xf7fbf9, 0.95).strokeRect(x + 0.5, y - 4.5, w - 1, w + 4);
-      for (let i = 1; i < h.size * 2; i++) g.lineBetween(x + i * 8, y - 5, x + i * 8, y + w);
-      g.lineStyle(2, 0xf7fbf9, 1).lineBetween(x, y + w / 2, x + w, y + w / 2);
-    }
+    const d = this.draft.clear().setAlpha(0.9), p = s.player;
+    const show = (i: number, h: View['houses'][number], alpha: number, blue: boolean) => {
+      const { base, roof } = this.house(i), front = h.y + h.size;
+      base.setVisible(true).setTexture(`sockel${h.size}`).setPosition(h.x * T, h.y * T).setAlpha(blue ? 0.5 : 1);
+      // Bis knapp vor die eigenen Pflanzen, aber hinter allem, was davor steht
+      roof.setTexture(`haus${h.size}`).setPosition(h.x * T - 2, front * T).setDepth(front * 10 - 0.3).setTint(blue ? 0x9fc4ff : 0xffffff);
+      roof.setAlpha(roof.visible && !this.calm ? roof.alpha + (alpha - roof.alpha) * 0.15 : alpha).setVisible(true);
+    };
+    s.houses.forEach((h, i) => {
+      const inside = p.x > h.x - 0.4 && p.x < h.x + h.size + 0.4 && p.y > h.y - 0.4 && p.y < h.y + h.size + 0.2;
+      show(i, h, !h.built ? 0.55 : inside || plan ? 0.3 : 1, !h.built);
+    });
+    let used = s.houses.length;
+    if (plan && s.build.startsWith('haus')) { const size = s.build === 'haus2' ? 2 : 3; show(used++, { ...houseSpot(s, size), size, built: false }, 0.6, true); }
+    for (let i = used; i < this.houses.length; i++) { this.houses[i].base.setVisible(false); this.houses[i].roof.setVisible(false); }
     if (!plan) return;
     d.lineStyle(1, 0xffffff, 0.28);
     s.cells.forEach((_, i) => { const { x, y } = cellPos(i); if (!inBuild(x, y)) return; if (shaded(s, x, y)) d.fillStyle(0x10203a, 0.3).fillRect(x * T, y * T, T, T); d.strokeRect(x * T + 0.5, y * T + 0.5, T, T); });
