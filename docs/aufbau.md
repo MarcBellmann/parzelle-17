@@ -27,4 +27,5 @@ Drei Regeln halten die Teile getrennt:
 | ändern, was gut oder schlecht wächst | `src/sim/garden.ts` |
 | Horst strenger machen | `src/sim/horst.ts`, sein Blick in `src/sim/sight.ts` |
 | ein Menü umbauen | `src/ui/menu.ts` (Inhalt), `src/ui/ui.ts` (Aussehen) |
+| Tasten und Favoriten ändern | `src/ui/choice.ts` |
 | etwas anders zeichnen | `src/game/art.ts`, `src/game/scene.ts` |

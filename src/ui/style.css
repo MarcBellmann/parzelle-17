@@ -18,6 +18,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #ffe37a; outline-
 #werkzeuge .luecke { width: 1px; margin: 6px 10px; background: var(--line); }
 .taste { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: 104px; padding: 7px 4px 5px; background: transparent; border: 0; border-radius: 6px; cursor: pointer; font-size: .85rem; line-height: 1.2; }
 .taste img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.taste.favorit { width: 92px; }
+.taste.favorit span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taste.leer { border: 1px dashed var(--line); color: var(--muted); place-items: center; align-content: center; }
+.taste.leer span { font-size: 1.2rem; }
+#werkzeuge .taste.fern { opacity: .45; }
 .taste:hover { background: #dfe6d3; }
 .taste[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .taste kbd { position: absolute; left: 7px; top: 5px; font: bold .78rem/1 "Trebuchet MS", Ubuntu, sans-serif; opacity: .7; }

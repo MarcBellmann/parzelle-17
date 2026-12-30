@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import './ui/style.css';
-import { COLS, PLANTS, ROWS, choose, command, newGame, planAt, step, type Input, type State, type Tool } from './sim';
+import { COLS, PLANTS, ROWS, choose, command, newGame, planAt, step, type Input, type State } from './sim';
 import { T } from './game/art';
 import { Garten } from './game/scene';
 import { motor, setSound, soundOn, sounds, unlock } from './game/sound';
-import { clearSave, readSave, writeSave } from './storage';
-import { TOOLS, entries, hasMenu, type Entry, type Menu } from './ui/menu';
+import { clearSave, loadFavorites, readSave, saveFavorites, writeSave } from './storage';
+import { SLOTS, available, commands, currentChoice, look, same, slotOf, type Choice, type Slot } from './ui/choice';
+import { entries, hasMenu, type Menu } from './ui/menu';
 import { cardText } from './text/cards';
 import { ENDE, INFO } from './text/frame';
 import { PLAN_NOTES } from './text/hints';
@@ -13,7 +14,9 @@ import { calendar, closeCard, drawHud, openCard, settings, verdict } from './ui/
 
 const start = (tempo?: number) => newGame(Number(new URLSearchParams(location.search).get('seed')) || Date.now() % 2 ** 31, tempo);
 let s: State = readSave() ?? start();
-let menu: Menu | null = null, planNote = '', reading = false;
+let menu: Menu | null = null, note = '', reading = false;
+let inHand: Choice = slotOf(s.tool) === 'werkzeug' ? currentChoice(s) : { tool: 'hacke' };
+const favorites = loadFavorites();
 let paused = false, shown = '', savedDay = s.day, working = '';
 const keys = new Set<string>();
 
@@ -29,19 +32,28 @@ function show(id: string, o: Parameters<typeof openCard>[0], pick: (i: number) =
   shown = id; options = o.choices.length; answer = i => { if (o.off?.[i]) return; shown = ''; answer = null; closeCard(); pick(i); };
   openCard(o, i => answer?.(i));
 }
-const openMenu = (t: Tool) => { menu = hasMenu(s, t) ? { tool: t, tab: PLANTS[s.seedKind].flower ? 'blumen' : 'gemuese' } : null; };
-const choosing = (e: Entry) => { command(s, e.command); menu = null; planNote = ''; };
-/** Erster Druck nimmt das Werkzeug, der zweite öffnet oder schließt sein Untermenü. Ein Mausklick macht beides. */
-function useTool(t: Tool, click: boolean) {
-  const again = s.tool === t; command(s, { do: 'werkzeug', tool: t }); planNote = '';
-  if (menu?.tool === t) menu = null; else if (again || click) openMenu(t); else menu = null;
+const openMenu = (slot: Slot) => { menu = hasMenu(slot) ? { slot, tab: PLANTS[s.seedKind].flower ? 'blumen' : 'gemuese' } : null; };
+const take = (c: Choice) => { for (const x of commands(c)) command(s, x); if (slotOf(c.tool) === 'werkzeug') inHand = c; menu = null; note = ''; };
+/** Erster Druck wechselt zum Platz, der zweite öffnet oder schließt sein Untermenü. Ein Mausklick macht beides. */
+function useSlot(slot: Slot, click: boolean) {
+  const again = slotOf(s.tool) === slot, open = menu?.slot === slot;
+  if (!again) take(slot === 'werkzeug' ? inHand : { tool: slot });
+  note = ''; menu = null; if (!open && (again || click)) openMenu(slot);
+}
+/** Nimmt einen Favoriten, oder belegt den Platz mit dem, was man gerade benutzt. Liegt es dort schon, wird er leer. */
+function useFavorite(i: number, pin: boolean) {
+  const f = favorites[i], now = currentChoice(s), key = SLOTS.length + 1 + i;
+  if (pin) { favorites[i] = same(f, now) ? null : now; saveFavorites(favorites); note = favorites[i] ? `Auf Taste ${key} gelegt: ${look(s, now).name.replace(/ \d.*|, .*/, '')}` : `Taste ${key} ist wieder frei.`; }
+  else if (!f) note = `Taste ${key} ist noch frei. Umschalt + ${key} legt hier ab, was du gerade benutzt.`;
+  else if (available(s, f)) take(f);
+  else note = `${look(s, f).name} hast du noch nicht.`;
 }
 let last = { x: 0, y: 0 };
 /** Kacheln per Maus vormerken. Beim Ziehen zählt jede Kachel einmal, Gewächshäuser nur per Klick. */
 function place(x: number, y: number, first: boolean) {
   if (shown || (!first && ((last.x === x && last.y === y) || s.build.startsWith('haus')))) return;
   const from = first ? { x, y } : last, n = Math.max(1, Math.abs(x - from.x), Math.abs(y - from.y));
-  for (let i = 1; i <= n; i++) planNote = PLAN_NOTES[planAt(s, Math.round(from.x + ((x - from.x) * i) / n), Math.round(from.y + ((y - from.y) * i) / n), s.build)]; // schnelle Züge lückenlos füllen
+  for (let i = 1; i <= n; i++) note = PLAN_NOTES[planAt(s, Math.round(from.x + ((x - from.x) * i) / n), Math.round(from.y + ((y - from.y) * i) / n), s.build)]; // schnelle Züge lückenlos füllen
   last = { x, y };
 }
 let cardNo = 0;
@@ -55,7 +67,7 @@ function dialogs() {
     if (!shown) { sounds.brief(); show(`karte${cardNo++}`, { ...cardText(c), off: c.off }, i => choose(s, i)); }
   } else if (s.over) show('ende', { kind: 'brief', from: 'KGV Abendfrieden 1923 e. V.', title: ENDE[s.over][0], text: ENDE[s.over][1], extra: verdict(s), choices: ['Noch einmal von vorn'] }, restart);
 }
-function restart() { menu = null; s = start(s.tempo); savedDay = 1; clearSave(); }
+function restart() { menu = null; inHand = { tool: 'hacke' }; s = start(s.tempo); savedDay = 1; clearSave(); }
 
 addEventListener('keydown', e => {
   unlock();
@@ -70,12 +82,15 @@ addEventListener('keydown', e => {
     else if (['Enter', 'KeyE', 'Space'].includes(e.code) && (options === 1 || shown === 'pause')) { e.preventDefault(); answer(0); }
     return;
   }
-  planNote = '';
-  if (e.code === 'KeyB') { command(s, { do: 'werkzeug', tool: 'bauen' }); if (menu?.tool === 'bauen') menu = null; else openMenu('bauen'); return; }
-  if (e.code === 'KeyQ') { if (menu?.tool === 'saat') menu.tab = menu.tab === 'blumen' ? 'gemuese' : 'blumen'; else if (menu) menu = null; else openMenu(s.tool); return; }
+  note = '';
+  if (e.code === 'KeyB') { useSlot('bauen', true); return; }
+  if (e.code === 'KeyQ') { if (menu?.slot === 'saat') menu.tab = menu.tab === 'blumen' ? 'gemuese' : 'blumen'; else if (menu) menu = null; else openMenu(slotOf(s.tool)); return; }
   if (e.code === 'KeyK') { reading = true; keys.clear(); return; }
-  if (menu && n) { const hit = entries(s, menu).find(x => x.key === n[1]); if (hit) { choosing(hit); return; } if (num !== TOOLS.indexOf(menu.tool)) return; }
-  if (num >= 0 && num < TOOLS.length) { useTool(TOOLS[num], false); return; }
+  const favorite = num - SLOTS.length;
+  if (e.shiftKey && favorites[favorite] !== undefined) { useFavorite(favorite, true); return; }
+  if (menu && n) { const hit = entries(s, menu).find(x => x.key === n[1]); if (hit) { take(hit.choice); return; } if (num < SLOTS.length && SLOTS[num] !== menu.slot) return; }
+  if (SLOTS[num]) { useSlot(SLOTS[num], false); return; }
+  if (favorites[favorite] !== undefined) { useFavorite(favorite, false); return; }
   if (['KeyE', 'Space'].includes(e.code)) menu = null;
   keys.add(e.code);
 });
@@ -94,7 +109,7 @@ function tick(dt: number) {
   motor(s.noisy && !paused && !reading);
   if (s.day !== savedDay) { savedDay = s.day; writeSave(s); }
   if (s.over) clearSave();
-  drawHud(s, planNote, menu, { tool: t => { if (!shown) useTool(t, true); }, pause: () => { if (!shown) paused = true; }, pick: choosing, tab: t => { if (menu) menu.tab = t; }, calendar: () => { if (!shown) reading = true; } });
+  drawHud(s, note, menu, inHand, favorites, { slot: t => { if (!shown) useSlot(t, true); }, favorite: (i, pin) => { if (!shown) useFavorite(i, pin); }, pause: () => { if (!shown) paused = true; }, pick: e => take(e.choice), tab: t => { if (menu) menu.tab = t; }, calendar: () => { if (!shown) reading = true; } });
   dialogs();
 }
 tick(0); // Leisten zuerst zeichnen, damit die Spielfläche die richtige Größe misst

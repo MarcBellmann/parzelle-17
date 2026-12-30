@@ -64,7 +64,7 @@ function oneTile(s: View, x: number, y: number): Action | null {
       else if (s.tool === 'bauen') { const f = facing(s); return f.x === x && f.y === y ? buildHere(s, x, y, at) : null; }
       else if (c.ground === 'wild') return { key: at, what: { do: 'roden' }, time: 2, run: s => { cellAt(s, x, y)!.ground = 'beet'; } };
     }
-    if ((s.tool === 'hacke' || s.tool === 'hand') && c.weed) return { key: at, what: { do: 'jaeten' }, time: 0.8, run: s => { cellAt(s, x, y)!.weed = false; } };
+    if ((s.tool === 'hacke' || s.tool === 'korb') && c.weed) return { key: at, what: { do: 'jaeten' }, time: 0.8, run: s => { cellAt(s, x, y)!.weed = false; } };
     if (s.tool === 'hacke' && c.ground === 'beet' && c.trampled >= TRAMPLED) return { key: at, what: { do: 'lockern' }, time: 0.8, run: s => { cellAt(s, x, y)!.trampled = 0; } };
     if (s.tool === 'kanne' && c.plant && !c.wet && (s.can > 0 || has(s, 'schlauch'))) return { key: at, what: { do: 'giessen' }, time: 0.35, run: s => { cellAt(s, x, y)!.wet = true; if (!has(s, 'schlauch')) s.can--; } };
     if (s.tool === 'saat' && c.ground === 'beet' && !c.plan && !c.plant && !c.weed) {

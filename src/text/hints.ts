@@ -41,20 +41,20 @@ export function hint(s: View): string {
     if (t !== 'bau') return `${info} Hier kann man nichts anlegen.`;
     return s.money < buildCost(s, b.id) ? `${name} kostet ${b.cost} €. So viel hast du noch nicht.` : c && fixed(s, c) ? 'Das wird hier gebraucht.' : c?.plant ? 'Hier wächst noch etwas.' : info;
   }
-  if (t === 'hecke' && s.tool !== 'schere') return 'Für die Hecke brauchst du die Heckenschere (4).';
+  if (t === 'hecke' && s.tool !== 'schere') return 'Für die Hecke brauchst du die Heckenschere (Werkzeuge, 1).';
   if (t !== 'bau') return '';
   const c = cellAt(s, x, y)!, h = houseAt(s, x, y, false), shade = shaded(s, x, y) ? ' · Schatten' : '';
   if (c.ground === 'grill') return s.grilled ? 'Für heute ist die Kohle verbraucht.' : resting(s) ? 'In der Mittagsruhe raucht hier nichts.' : '';
   if (c.ground === 'feuer') return s.party?.kind === 'feuer' ? 'Bleib in der Nähe, das hebt den Frieden.' : s.minute < FIRE_FROM ? 'Feuer gibt es ab 17 Uhr.' : s.money < FIRE_COST ? 'Holz kostet 3 €.' : '';
-  if (h && !h.built) return s.tool === 'hacke' ? 'Für das Gewächshaus fehlt noch Geld.' : 'Geplantes Gewächshaus. Bauen mit der Hacke (1).';
-  if (c.plan) return s.tool === 'hacke' ? 'Dafür reicht das Geld noch nicht, oder du stehst im Weg.' : 'Hier ist etwas geplant. Bauen mit der Hacke (1).';
-  if (c.ground === 'wild') return 'Verwildert. Mit der Hacke (1) wird ein Beet daraus.' + shade;
-  if (c.weed) return 'Unkraut bremst das Wachstum. Hacke (1) hilft.';
+  if (h && !h.built) return s.tool === 'hacke' ? 'Für das Gewächshaus fehlt noch Geld.' : 'Geplantes Gewächshaus. Bauen mit der Hacke.';
+  if (c.plan) return s.tool === 'hacke' ? 'Dafür reicht das Geld noch nicht, oder du stehst im Weg.' : 'Hier ist etwas geplant. Bauen mit der Hacke.';
+  if (c.ground === 'wild') return 'Verwildert. Mit der Hacke wird ein Beet daraus.' + shade;
+  if (c.weed) return 'Unkraut bremst das Wachstum. Hacke oder Ernten (2) hilft.';
   if (s.tool === 'kanne' && s.can === 0 && !has(s, 'schlauch')) return 'Die Kanne ist leer. Die Tonne steht auf dem Hof vor der Laube.';
   if (s.tool === 'saat' && !c.plant && c.ground === 'beet' && s.money < seedCost(s, s.seedKind)) return 'Dafür reicht das Geld nicht.';
   if (c.plant) {
     const p = PLANTS[c.plant], f = factors(s, x, y, c.plant).map(factorText);
-    return `${PLANT_NAMES[c.plant]}: ${c.age >= p.ripe ? (p.flower ? 'blüht (Strauß pflücken mit Korb, 5)' : 'reif (Korb, 5)') : `${Math.floor((c.age / p.ripe) * 100)} %`}${c.wet ? ', gegossen' : c.dry >= 2 ? ', kurz vorm Vertrocknen' : c.dry ? ', trocken' : ''}${f.length ? ` · ${f.join(', ')}` : ''}`;
+    return `${PLANT_NAMES[c.plant]}: ${c.age >= p.ripe ? (p.flower ? 'blüht (Strauß pflücken mit Ernten, 2)' : 'reif (Ernten, 2)') : `${Math.floor((c.age / p.ripe) * 100)} %`}${c.wet ? ', gegossen' : c.dry >= 2 ? ', kurz vorm Vertrocknen' : c.dry ? ', trocken' : ''}${f.length ? ` · ${f.join(', ')}` : ''}`;
   }
   return c.ground === 'beet' && s.tool !== 'saat' ? 'Leeres Beet. Saatgut (3) wählen.' + shade : '';
 }

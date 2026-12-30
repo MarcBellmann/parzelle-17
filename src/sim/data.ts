@@ -57,5 +57,5 @@ export const UPGRADES: { id: UpgradeId; cost: number }[] = [
   { id: 'schlauch', cost: 90 },
   { id: 'computer', cost: 240 },
 ];
-export type Tool = 'hacke' | 'kanne' | 'saat' | 'schere' | 'korb' | 'hand' | 'bauen';
+export type Tool = 'hacke' | 'kanne' | 'saat' | 'schere' | 'korb' | 'bauen';
 export type Weather = 'mild' | 'trocken' | 'regen' | 'hitze' | 'frost';

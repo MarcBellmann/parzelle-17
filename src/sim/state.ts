@@ -72,6 +72,7 @@ export function load(text: string | null): State | null {
   try {
     const s = JSON.parse(text ?? '') as State;
     if ((s?.v as number) === 4) Object.assign(s, { v: 5, cards: [] }); // Version 4 speicherte Briefe als Text: Garten behalten, Briefe verwerfen
+    if ((s?.tool as string) === 'hand') s.tool = 'korb'; // Die Hand gibt es nicht mehr, Ernten und Jäten sind eins
     const ok = s?.v === 5 && Array.isArray(s.owned) && s.best?.length === 7 && s.cells?.length === BUILD.w * BUILD.h && Array.isArray(s.houses) && s.hedge?.length === HEDGE.w && s.weather?.length === DAYS
       && Array.isArray(s.cards) && !!s.player && !!s.horst && [s.day, s.minute, s.money, s.tempo, s.seed].every(Number.isFinite) && !s.over;
     return ok ? s : null;

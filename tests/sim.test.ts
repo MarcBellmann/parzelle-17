@@ -39,6 +39,7 @@ describe('Garten', () => {
     const s = fresh(20); const c = sow(s, 9, 6, 'tomate'); c.age = 10; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true });
     expect(c.plant).toBe('tomate'); expect(c.age).toBe(8);
   });
+  test('Ernten jätet auch', () => { const s = fresh(); const c = sow(s, 9, 6, 'salat'); c.weed = true; face(s, 9, 6); s.tool = 'korb'; run(s, 0.85, { work: true }); expect(c).toMatchObject({ weed: false, plant: 'salat' }); });
   test('drei trockene Tage töten, zwei nicht', () => {
     const s = fresh(); s.weather.fill('mild'); const c = sow(s, 9, 6, 'moehre');
     endDay(s); endDay(s); expect(c.plant).toBe('moehre'); endDay(s); expect(c.plant).toBeNull();
@@ -125,7 +126,7 @@ describe('Hof und Werkbank', () => {
   test('Werkbank und letzte Tonne bleiben, eine zweite macht die erste frei', () => {
     const s = fresh(); expect(planAt(s, 8, 4, 'entfernen')).not.toBe(''); expect(planAt(s, 9, 4, 'beet')).not.toBe(''); cell(s, 15, 8).ground = 'tonne'; expect(planAt(s, 9, 4, 'entfernen')).toBe('');
   });
-  test('vom Hof aus: Wasser holen und Werkbank öffnen', () => { const s = fresh(); s.can = 0; s.tool = 'kanne'; face(s, 9, 4); run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); s.tool = 'hand'; face(s, 8, 4); run(s, 0.05); run(s, 0.1, { work: true }); expect(s.cards[0].id).toBe('werkbank'); });
+  test('vom Hof aus: Wasser holen und Werkbank öffnen', () => { const s = fresh(); s.can = 0; s.tool = 'kanne'; face(s, 9, 4); run(s, 1.1, { work: true }); expect(s.can).toBe(CAN); s.tool = 'korb'; face(s, 8, 4); run(s, 0.05); run(s, 0.1, { work: true }); expect(s.cards[0].id).toBe('werkbank'); });
   test('zu teuer heißt nicht wählbar', () => { const s = fresh(); buy(s, 'schlauch'); expect(s.owned).toEqual([]); expect(s.money).toBe(30); buy(s, 'kanne'); expect(s.owned).toEqual(['kanne']); expect(s.money).toBe(0); expect(s.can).toBe(CAN * 2); });
   test('Schlauch gießt drei Beete ohne Kanne', () => { const s = rich(); buy(s, 'schlauch'); s.can = 0; const c = [9, 10, 11, 12].map(x => sow(s, x, 6, 'salat')); s.tool = 'kanne'; face(s, 10, 6); run(s, 0.05); run(s, 0.4, { work: true }); expect(c.map(c => c.wet)).toEqual([true, true, true, false]); });
   test('Säleiste bezahlt jedes Beet und überzieht nie', () => { const s = rich(); buy(s, 'sae'); s.money = 2; s.seedKind = 'moehre'; s.tool = 'saat'; face(s, 10, 6); run(s, 0.05); run(s, 0.65, { work: true }); expect(s.money).toBe(0); expect(s.cells.filter(c => c.plant).length).toBe(2); });
@@ -148,7 +149,7 @@ describe('Blumen, Grill und Feuer', () => {
     const s = fresh(12); sow(s, 9, 6, 'ringelblume').age = 9; face(s, 9, 6); command(s, { do: 'werkzeug', tool: 'korb' }); run(s, 0.45, { work: true }); expect(s.bouquets).toBe(1);
     s.cards = [horstCard(false, true)]; choose(s, 2); expect(s.bouquets).toBe(0); expect(s.peace).toBe(62); expect(s.money).toBe(30);
   });
-  const party = (ground: 'grill' | 'feuer', minute: number) => { const s = fresh(6); s.weather.fill('mild'); s.minute = minute; cell(s, 15, 7).ground = ground; face(s, 15, 7); s.tool = 'hand'; run(s, 0.1, { work: true }); return s; };
+  const party = (ground: 'grill' | 'feuer', minute: number) => { const s = fresh(6); s.weather.fill('mild'); s.minute = minute; cell(s, 15, 7).ground = ground; face(s, 15, 7); s.tool = 'korb'; run(s, 0.1, { work: true }); return s; };
   test('Bratwurst: alle kommen, Horst schaut nicht mehr', () => {
     const s = party('grill', 960); s.inspections = 2; expect(s.cards[0].id).toBe('grillen'); choose(s, 0); s.cards = []; expect(s.money).toBe(24); expect(s.peace).toBe(60); run(s, 25);
     expect(Math.hypot(s.horst.x - 15.5, s.horst.y - 7.5)).toBeLessThan(2); expect(s.guests).toHaveLength(2); expect(sees(s, 14.5, 9)).toBe(false);
@@ -225,6 +226,7 @@ describe('Horst', () => {
 
 describe('Spielstand und Ende', () => {
   test('Speichern und Laden', () => { const s = newGame(3); expect(load(JSON.stringify(s))).toEqual(s); });
+  test('alte Stände mit der Hand in der Hand', () => { const s = newGame(3); expect(load(JSON.stringify({ ...s, tool: 'hand' }))?.tool).toBe('korb'); });
   test('Stand der Version 4 behält den Garten und verwirft die Briefe', () => {
     const s = newGame(3); s.money = 77; const old = { ...s, v: 4, cards: [{ id: 'info', title: 'Alt', text: 'Alt', choices: ['Ok'] }] };
     expect(load(JSON.stringify(old))).toEqual({ ...s, cards: [] });

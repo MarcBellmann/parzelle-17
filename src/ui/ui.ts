@@ -1,9 +1,10 @@
-import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, canMax, checks, cropArea, has, maxHedge, monthOf, resting, shears, timing, type PlantId, type Tool, type View } from '../sim';
+import { GOALS, HEDGE_MAX, PLANTS, PLANT_IDS, action, checks, cropArea, maxHedge, monthOf, resting, timing, type PlantId, type View } from '../sim';
 import { icon } from '../game/art';
 import { actionText, hint, sowingAdvice } from '../text/hints';
 import { checkName, checkValue } from '../text/checks';
-import { BUILD_TEXT, MONTHS, PLANT_NAMES, WEATHER, dateName, meters } from '../text/names';
-import { TOOLS, entries, hasMenu, type Entry, type Menu, type Tab } from './menu';
+import { MONTHS, PLANT_NAMES, WEATHER, dateName, meters } from '../text/names';
+import { FAVORITES, SLOTS, available, currentChoice, look, same, slotOf, type Choice, type Favorites, type Slot } from './choice';
+import { entries, hasMenu, type Entry, type Menu, type Tab } from './menu';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
@@ -11,22 +12,29 @@ const once = new Map<string, string>();
 /** Baut einen Bereich nur neu, wenn sich sein Inhalt geändert hat. */
 const changed = (key: string, value: unknown) => { const v = JSON.stringify(value); if (once.get(key) === v) return false; once.set(key, v); return true; };
 
-export function drawHud(s: View, note: string, menu: Menu | null, on: { tool: (t: Tool) => void; pause: () => void; pick: (e: Entry) => void; tab: (t: Tab) => void; calendar: () => void }) {
+export function drawHud(s: View, note: string, menu: Menu | null, inHand: Choice, favorites: Favorites, on: { slot: (t: Slot) => void; favorite: (i: number, pin: boolean) => void; pause: () => void; pick: (e: Entry) => void; tab: (t: Tab) => void; calendar: () => void }) {
   const month = monthOf(s.day), clock = Math.floor(s.minute / 5) * 5, time = `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')} Uhr`;
   const items: [string, boolean][] = [[dateName(s.day), false], [resting(s) ? `${time} · Mittagsruhe` : time, resting(s)], [WEATHER[s.weather[s.day - 1]], false], [`${s.money} €`, false],
     [month < GOALS.length ? `Gemüse ${cropArea(s)} · Ziel im ${MONTHS[month]}: ${GOALS[month]}${Math.max(s.best[month], cropArea(s)) >= GOALS[month] ? ' ✓' : ''}` : `Gemüse ${cropArea(s)}`, false], [`Hecke ${meters(maxHedge(s))}`, maxHedge(s) > HEDGE_MAX], [`Frieden ${s.peace}`, s.peace < 50], [`Vermerke ${s.file}`, s.file > 0], ...(s.bouquets ? [[`Sträuße ${s.bouquets}`, false] as [string, boolean]] : [])];
   if (changed('status', items)) { const b = el('button', 'Pause (Esc)'); b.onclick = on.pause; $('status').replaceChildren(...items.map(([t, bad]) => el('span', t, bad ? 'bad' : '')), b); }
-  const button = (o: { key: string; name: string; icon: string; note?: string; pressed?: boolean; open?: boolean }, click: () => void) => {
+  const button = (o: { key: string; name: string; icon: string; note?: string; pressed?: boolean; open?: boolean }, click: (e: MouseEvent) => void) => {
     const b = el('button', '', 'taste'), img = el('img'); img.src = icon(o.icon); img.alt = '';
     b.append(...(o.key ? [el('kbd', o.key)] : []), img, el('span', o.name), ...(o.note ? [el('small', o.note)] : []));
     if (o.pressed !== undefined) b.setAttribute('aria-pressed', String(o.pressed));
     if (o.open !== undefined) { b.setAttribute('aria-expanded', String(o.open)); b.append(el('i', '', 'mehr')); }
-    b.onclick = () => { click(); b.blur(); }; return b;
+    b.onclick = e => { click(e); b.blur(); }; return b;
   };
-  if (changed('werkzeuge', [s.tool, s.can, s.seedKind, s.motor, s.akku, s.owned.length, s.basket, s.day >= 3, s.build, menu?.tool])) $('werkzeuge').replaceChildren(...TOOLS.map((t, i) => button({
-    key: String(i + 1), icon: { hacke: 'i-hacke', kanne: has(s, 'schlauch') ? 'i-schlauch' : 'i-kanne', saat: `${s.seedKind}2`, schere: { hand: 'i-schere', motor: 'i-motor', akku: 'i-akku' }[shears(s)], korb: 'i-korb', hand: 'i-hand', bauen: 'i-bauen' }[t],
-    name: { hacke: 'Hacke', kanne: has(s, 'schlauch') ? 'Schlauch' : `Gießen ${s.can}/${canMax(s)}`, saat: PLANT_NAMES[s.seedKind], schere: { hand: 'Heckenschere', motor: 'Motorschere', akku: 'Akkuschere' }[shears(s)], korb: s.basket ? `Korb, ${s.basket} €` : 'Ernten', hand: 'Hand', bauen: s.tool === 'bauen' ? BUILD_TEXT[s.build].name.replace('Gewächshaus', 'Glashaus') : 'Bauen' }[t],
-    pressed: s.tool === t, open: hasMenu(s, t) ? menu?.tool === t : undefined }, () => on.tool(t))), el('div', '', 'luecke'), button({ key: 'K', icon: 'i-kalender', name: 'Kalender' }, on.calendar));
+  // inHand ist das zuletzt genommene Werkzeug: Es bleibt auf Platz 1 sichtbar, auch wenn man gerade sät.
+  const slots = SLOTS.map(slot => ({ slot, ...(slot === 'werkzeug' ? look(s, inHand) : slot === 'saat' ? look(s, { tool: 'saat', plant: s.seedKind }) : slot === 'korb' ? look(s, { tool: 'korb' }) : { name: s.tool === 'bauen' ? look(s, currentChoice(s)).name : 'Bauen', icon: 'i-bauen' }), pressed: slotOf(s.tool) === slot, open: hasMenu(slot) ? menu?.slot === slot : undefined }));
+  const pins = favorites.map(f => f && { ...look(s, f), pressed: same(f, currentChoice(s)), off: !available(s, f) });
+  if (changed('werkzeuge', [slots, pins])) $('werkzeuge').replaceChildren(
+    ...slots.map((o, i) => button({ key: String(i + 1), ...o }, () => on.slot(o.slot))), el('div', '', 'luecke'),
+    ...pins.map((o, i) => {
+      const key = String(SLOTS.length + 1 + i), b = o ? button({ key, ...o }, e => on.favorite(i, e.shiftKey)) : el('button', '', 'taste leer');
+      if (!o) { b.append(el('kbd', key), el('span', '+')); b.setAttribute('aria-label', `Favorit ${key} belegen`); b.onclick = () => { on.favorite(i, true); b.blur(); }; }
+      b.classList.add('favorit'); if (o?.off) b.classList.add('fern');
+      b.title = o ? `${o.name}. Umschalt + ${key}: neu belegen oder leeren` : `Umschalt + ${key}: legt hier ab, was du gerade benutzt`; return b;
+    }), el('div', '', 'luecke'), button({ key: 'K', icon: 'i-kalender', name: 'Kalender' }, on.calendar));
   const list = menu ? entries(s, menu) : [];
   if (changed('untermenue', [menu, list])) {
     const box = $('untermenue'); box.hidden = !menu;
@@ -37,13 +45,12 @@ export function drawHud(s: View, note: string, menu: Menu | null, on: { tool: (t
         for (const e of list.filter(e => e.group === g)) { const b = button({ ...e, pressed: e.active }, () => on.pick(e)); if (e.off) b.classList.add('fern'); b.onmouseenter = () => { info.textContent = e.info; }; b.onmouseleave = () => { info.textContent = rest; }; row.append(b); }
       }
       const tabs = el('div', '', 'reiter');
-      if (menu.tool === 'saat') { for (const [t, name] of [['gemuese', 'Gemüse'], ['blumen', 'Blumen']] as const) { const b = el('button', name); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(menu.tab === t)); b.onclick = () => on.tab(t); tabs.append(b); } tabs.append(el('span', 'Q: Gemüse oder Blumen')); }
-      box.replaceChildren(...(menu.tool === 'saat' ? [tabs] : []), groups, info);
+      if (menu.slot === 'saat') { for (const [t, name] of [['gemuese', 'Gemüse'], ['blumen', 'Blumen']] as const) { const b = el('button', name); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(menu.tab === t)); b.onclick = () => on.tab(t); tabs.append(b); } tabs.append(el('span', 'Q: Gemüse oder Blumen')); }
+      box.replaceChildren(...(menu.slot === 'saat' ? [tabs] : []), groups, info, el('p', `Umschalt + ${SLOTS.length + 1} bis ${SLOTS.length + FAVORITES} merkt sich, was du gerade benutzt.`, 'info'));
     }
   }
-  const building = s.tool === 'bauen';
   const a = action(s), advice = sowingAdvice(s);
-  const text = s.cards.length ? '' : building && note ? note : [a ? `E halten: ${actionText(a.what)}` : hint(s), advice, !menu && hasMenu(s, s.tool) ? 'Q: Auswahl' : ''].filter(Boolean).join(' · ');
+  const text = s.cards.length ? '' : note ? note : [a ? `E halten: ${actionText(a.what)}` : hint(s), advice, !menu && hasMenu(slotOf(s.tool)) ? 'Q: Auswahl' : ''].filter(Boolean).join(' · ');
   if (changed('hinweis', text)) $('hinweis').textContent = text;
 }
 
